@@ -8,11 +8,13 @@ from aqt.qt import (
     QFrame,
     QGridLayout,
     QHBoxLayout,
+    QIcon,
     QLabel,
     QMouseEvent,
     QPixmap,
     QPushButton,
     QScrollArea,
+    QSize,
     Qt,
     QVBoxLayout,
     QWidget,
@@ -29,7 +31,13 @@ ADDON_ROOT = Path(__file__).resolve().parents[3]
 ASSETS_DIR = ADDON_ROOT / "assets"
 ITEM_SPRITE_SIZE = 64
 COIN_ICON_SIZE = 16
+CATEGORY_ICON_SIZE = 24
 GRID_COLUMNS = 4
+
+SHOP_CATEGORIES: list[tuple[str, str, str]] = [
+    ("pokeballs", "Pokeballs", "pokeballs/Poke Ball.png"),
+    ("items", "Friendship Items", "items/Soothe Bell.png"),
+]
 
 
 class ShopItemCard(QFrame):
@@ -126,6 +134,8 @@ class ShopWindow(QDialog):
         self.setWindowTitle("PokeDons — Магазин")
         self.resize(630, 680)
         self._on_purchase = on_purchase
+        self._active_category = "pokeballs"
+        self._category_buttons: dict[str, QPushButton] = {}
 
         init_db()
         self._coin_pixmap = self._load_coin_pixmap()
@@ -149,17 +159,59 @@ class ShopWindow(QDialog):
         layout.setContentsMargins(12, 12, 12, 12)
         layout.setSpacing(10)
 
-        scroll_area = QScrollArea(self)
-        scroll_area.setWidgetResizable(True)
+        category_bar = QHBoxLayout()
+        category_bar.setContentsMargins(0, 0, 0, 0)
+        category_bar.setSpacing(8)
+        for category_key, label, icon_rel_path in SHOP_CATEGORIES:
+            btn = QPushButton(label, self)
+            btn.setCheckable(True)
+            btn.setChecked(category_key == self._active_category)
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn.setStyleSheet(
+                """
+                QPushButton {
+                    padding: 6px 12px;
+                    font-size: 13px;
+                    font-weight: bold;
+                    border: 2px solid rgba(128, 128, 128, 0.35);
+                    border-radius: 6px;
+                }
+                QPushButton:hover {
+                    border: 2px solid #f5c518;
+                }
+                QPushButton:checked {
+                    border: 2px solid #f5c518;
+                    background-color: rgba(245, 197, 24, 0.18);
+                }
+                """
+            )
+            icon_path = ASSETS_DIR / icon_rel_path
+            if icon_path.exists():
+                icon_pixmap = QPixmap(str(icon_path)).scaled(
+                    CATEGORY_ICON_SIZE,
+                    CATEGORY_ICON_SIZE,
+                    Qt.AspectRatioMode.KeepAspectRatio,
+                    Qt.TransformationMode.FastTransformation,
+                )
+                btn.setIcon(QIcon(icon_pixmap))
+                btn.setIconSize(QSize(CATEGORY_ICON_SIZE, CATEGORY_ICON_SIZE))
+            btn.clicked.connect(lambda _checked=False, key=category_key: self._select_category(key))
+            self._category_buttons[category_key] = btn
+            category_bar.addWidget(btn)
+        category_bar.addStretch()
+        layout.addLayout(category_bar)
 
-        self._grid_container = QWidget(scroll_area)
+        self._scroll_area = QScrollArea(self)
+        self._scroll_area.setWidgetResizable(True)
+
+        self._grid_container = QWidget(self._scroll_area)
         self._grid_layout = QGridLayout(self._grid_container)
         self._grid_layout.setContentsMargins(6, 6, 6, 6)
         self._grid_layout.setSpacing(10)
         self._grid_layout.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
 
-        scroll_area.setWidget(self._grid_container)
-        layout.addWidget(scroll_area, stretch=1)
+        self._scroll_area.setWidget(self._grid_container)
+        layout.addWidget(self._scroll_area, stretch=1)
 
         self._desc_panel = QFrame(self)
         self._desc_panel.setObjectName("shopDescPanel")
@@ -182,7 +234,7 @@ class ShopWindow(QDialog):
 
         text_col = QVBoxLayout()
         text_col.setSpacing(2)
-        self._desc_title = QLabel("Нажмите на покебол, чтобы увидеть описание", self)
+        self._desc_title = QLabel("Нажмите на предмет, чтобы увидеть описание", self)
         self._desc_title.setStyleSheet("font-size: 14px; font-weight: bold;")
         text_col.addWidget(self._desc_title)
 
@@ -193,6 +245,13 @@ class ShopWindow(QDialog):
 
         desc_layout.addLayout(text_col, stretch=1)
         layout.addWidget(self._desc_panel)
+
+    def _select_category(self, category_key: str) -> None:
+        self._active_category = category_key
+        for key, btn in self._category_buttons.items():
+            btn.setChecked(key == category_key)
+        self._scroll_area.verticalScrollBar().setValue(0)
+        self.refresh()
 
     def _show_item_description(self, item: ShopItem) -> None:
         self._desc_title.setText(item.name)
@@ -224,7 +283,8 @@ class ShopWindow(QDialog):
             if widget is not None:
                 widget.deleteLater()
 
-        items = get_shop_items()
+        prefix = f"{self._active_category}/"
+        items = [item for item in get_shop_items() if item.asset_path.startswith(prefix)]
         for index, item in enumerate(items):
             row = index // GRID_COLUMNS
             col = index % GRID_COLUMNS

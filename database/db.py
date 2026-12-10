@@ -42,40 +42,70 @@ POKEBALL_PRICES: dict[str, int] = {
     "Beast Ball": 150,
     "Cherish Ball": 180,
     "Master Ball": 300,
+    # Friendship & boost items
+    "Pomeg Berry": 20,
+    "Kelpsy Berry": 20,
+    "Qualot Berry": 20,
+    "Hondew Berry": 20,
+    "Grepa Berry": 20,
+    "Tamato Berry": 20,
+    "HP Up": 40,
+    "Protein": 40,
+    "Iron": 40,
+    "Calcium": 40,
+    "Zinc": 40,
+    "Carbos": 40,
+    "Soothe Bell": 75,
+    "Rare Candy": 90,
 }
 
 POKEBALL_DESCRIPTIONS: dict[str, str] = {
-    "Beast Ball": "Особый покебол для поимки Ультра-Чудовищ; на обычных покемонов действует слабо.",
+    "Beast Ball": "Особый покебол из другого измерения. Выпадают: Ultra Beast.",
     "Cherish Ball": "Редкий праздничный покебол, созданный в честь особых событий.",
-    "Dive Ball": "Повышает шанс поимки покемонов, обитающих под водой.",
+    "Dive Ball": "Подводный покебол. Выпадают покемоны стихии Water (1-я стадия).",
     "Dream Ball": "Отлично подходит для поимки спящих покемонов.",
-    "Dusk Ball": "Особенно эффективен в темноте, пещерах и в ночное время.",
+    "Dusk Ball": "Сумеречный покебол. Выпадают покемоны стихий Dark и Ghost (1-я стадия).",
     "Fast Ball": "Увеличивает шанс поимки очень быстрых покемонов.",
     "Friend Ball": "Делает пойманного покемона более дружелюбным с самого начала.",
-    "Great Ball": "Улучшенный покебол с более высоким шансом поимки, чем у обычного Poké Ball.",
+    "Great Ball": "Улучшенный покебол. Выпадают: Common и Starter (1-я стадия).",
     "Heal Ball": (
         "Полностью восстанавливает здоровье и снимает статусные эффекты пойманного покемона."
     ),
     "Heavy Ball": "Чем тяжелее покемон, тем выше шанс его поймать.",
     "Level Ball": "Эффективнее, если уровень твоего покемона значительно выше, чем у дикого.",
     "Love Ball": "Повышает шанс поимки покемона противоположного пола того же вида.",
-    "Lure Ball": "Специальный покебол для покемонов, пойманных на удочку.",
+    "Lure Ball": "Покебол для водной охоты. Выпадают покемоны стихий Water и Ice (1-я стадия).",
     "Luxury Ball": "Уютный покебол, ускоряющий рост дружбы с пойманным покемоном.",
-    "Master Ball": (
-        "Легендарный покебол, который ловит любого дикого покемона со 100% вероятностью."
-    ),
-    "Moon Ball": "Эффективнее против покемонов, эволюционирующих с помощью Лунного камня.",
+    "Master Ball": "Легендарный покебол. Гарантированно выпадают: Legendary или Mythical.",
+    "Moon Ball": "Лунный покебол. Выпадают покемоны стихий Fairy и Psychic (1-я стадия).",
     "Nest Ball": "Чем ниже уровень дикого покемона, тем выше шанс его поймать.",
-    "Net Ball": "Повышает шанс поимки покемонов Водного и Насекомого типов.",
+    "Net Ball": "Сетчатый покебол. Выпадают покемоны стихий Water и Bug (1-я стадия).",
     "Park Ball": "Специальный покебол для ловли покемонов в Парке.",
-    "Poke Ball": "Классический базовый покебол для поимки диких покемонов.",
-    "Premier Ball": "Редкий коллекционный покебол с характеристиками обычного Poké Ball.",
+    "Poke Ball": "Классический базовый покебол. Выпадают: Common (1-я стадия).",
+    "Premier Ball": (
+        "Коллекционный базовый покебол. Выпадают: Common и повышенный шанс на Starter (1-я стадия)."
+    ),
     "Quick Ball": "Максимально эффективен, если бросить его на самом первом ходу боя.",
     "Repeat Ball": "Увеличивает шанс поимки покемонов тех видов, которые уже есть в коллекции.",
     "Safari Ball": "Специальный покебол, используемый в Сафари-зоне.",
-    "Sport Ball": "Специальный покебол для соревнований по ловле покемонов-насекомых.",
+    "Sport Ball": "Турнирный покебол. Выпадают покемоны стихии Bug (1-я стадия).",
     "Timer Ball": "Становится всё эффективнее с каждым прошедшим ходом боя.",
-    "Ultra Ball": "Мощный покебол с очень высоким шансом поимки — лучше, чем Great Ball.",
+    "Ultra Ball": "Мощный покебол. Выпадают: Common, Starter и Pseudo-Legendary (1-я стадия).",
+    # Friendship & boost items
+    "Pomeg Berry": "Ягода дружбы. Повышает дружбу с выбранным покемоном.",
+    "Kelpsy Berry": "Ягода дружбы. Повышает дружбу с выбранным покемоном.",
+    "Qualot Berry": "Ягода дружбы. Повышает дружбу с выбранным покемоном.",
+    "Hondew Berry": "Ягода дружбы. Повышает дружбу с выбранным покемоном.",
+    "Grepa Berry": "Ягода дружбы. Повышает дружбу с выбранным покемоном.",
+    "Tamato Berry": "Ягода дружбы. Повышает дружбу с выбранным покемоном.",
+    "HP Up": "Витамин. Укрепляет покемона и повышает дружбу.",
+    "Protein": "Витамин. Усиливает покемона и повышает дружбу.",
+    "Iron": "Витамин. Повышает защиту покемона и его дружбу.",
+    "Calcium": "Витамин. Усиливает способности покемона и повышает дружбу.",
+    "Zinc": "Витамин. Повышает стойкость покемона и его дружбу.",
+    "Carbos": "Витамин. Повышает скорость покемона и его дружбу.",
+    "Soothe Bell": "Колокольчик дружбы. Ускоряет рост дружбы с покемоном.",
+    "Rare Candy": "Редкая конфета. Мгновенно повышает уровень покемона и укрепляет дружбу.",
 }
 
 
@@ -150,20 +180,22 @@ def _seed_pokemon_catalog(conn: sqlite3.Connection) -> None:
 
 
 def _seed_shop_items(conn: sqlite3.Connection) -> None:
-    pokeballs_dir = ASSETS_DIR / "pokeballs"
-    if not pokeballs_dir.exists():
+    rows: list[tuple[str, str, int | None, str]] = []
+    for folder_name in ("pokeballs", "items"):
+        folder = ASSETS_DIR / folder_name
+        if not folder.exists():
+            continue
+        for path in sorted(folder.glob("*.png"), key=lambda p: p.stem):
+            rows.append(
+                (
+                    path.stem,
+                    f"{folder_name}/{path.name}",
+                    POKEBALL_PRICES.get(path.stem),
+                    POKEBALL_DESCRIPTIONS.get(path.stem, ""),
+                )
+            )
+    if not rows:
         return
-
-    sprites = sorted(pokeballs_dir.glob("*.png"), key=lambda path: path.stem)
-    rows = [
-        (
-            path.stem,
-            f"pokeballs/{path.name}",
-            POKEBALL_PRICES.get(path.stem),
-            POKEBALL_DESCRIPTIONS.get(path.stem, ""),
-        )
-        for path in sprites
-    ]
     conn.executemany(
         """
         INSERT OR IGNORE INTO shop_items (name, asset_path, price, description)
@@ -183,7 +215,7 @@ def _seed_shop_items(conn: sqlite3.Connection) -> None:
         """
         UPDATE shop_items
         SET description = ?
-        WHERE name = ? AND description = ''
+        WHERE name = ?
         """,
         [(desc, name) for name, _, _, desc in rows if desc],
     )
