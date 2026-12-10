@@ -43,8 +43,21 @@ POKEBALL_PRICES: dict[str, int] = {
     "Calcium": 40,
     "Zinc": 40,
     "Carbos": 40,
-    "Soothe Bell": 75,
     "Rare Candy": 90,
+    # Passive / equipment items
+    "Everstone": 60,
+    "Quick Claw": 70,
+    "Soothe Bell": 75,
+    "Shell Bell": 85,
+    "Focus Sash": 90,
+    "Leftovers": 100,
+    "Choice Band": 110,
+    "Choice Specs": 110,
+    "Choice Scarf": 110,
+    "Life Orb": 120,
+    "Exp. Share": 130,
+    "Lucky Egg": 140,
+    "Amulet Coin": 150,
 }
 
 POKEBALL_DESCRIPTIONS: dict[str, str] = {
@@ -89,8 +102,25 @@ POKEBALL_DESCRIPTIONS: dict[str, str] = {
     "Calcium": "Витамин. Усиливает способности покемона и повышает дружбу.",
     "Zinc": "Витамин. Повышает стойкость покемона и его дружбу.",
     "Carbos": "Витамин. Повышает скорость покемона и его дружбу.",
-    "Soothe Bell": "Колокольчик дружбы. Ускоряет рост дружбы с покемоном.",
     "Rare Candy": "Редкая конфета. Мгновенно повышает уровень покемона и укрепляет дружбу.",
+    # Passive / equipment items
+    "Amulet Coin": "Пассивный предмет. Увеличивает количество монет, получаемых за ответы в Anki.",
+    "Lucky Egg": "Пассивный предмет. Ускоряет получение опыта активным покемоном.",
+    "Soothe Bell": "Пассивный предмет. Ускоряет рост дружбы у активного покемона.",
+    "Exp. Share": "Пассивный предмет. Делится частью полученного опыта с другими покемонами.",
+    "Everstone": (
+        "Пассивный предмет. Удерживает покемона от эволюции, если хочешь оставить текущую форму."
+    ),
+    "Leftovers": "Пассивный предмет. Постепенно восстанавливает здоровье покемона.",
+    "Shell Bell": "Пассивный предмет. Восстанавливает часть здоровья при активных действиях.",
+    "Focus Sash": "Пассивный предмет. Защищает покемона от потери последнего очка здоровья.",
+    "Quick Claw": "Пассивный предмет. Даёт шанс действовать первым.",
+    "Life Orb": (
+        "Пассивный предмет. Сильно повышает мощь покемона ценой небольшого расхода здоровья."
+    ),
+    "Choice Band": "Пассивный предмет. Усиливает физическую силу покемона.",
+    "Choice Specs": "Пассивный предмет. Усиливает специальные способности покемона.",
+    "Choice Scarf": "Пассивный предмет. Значительно повышает скорость покемона.",
 }
 
 
@@ -173,22 +203,21 @@ def _seed_pokemon_catalog(conn: sqlite3.Connection) -> None:
 
 
 def _seed_shop_items(conn: sqlite3.Connection) -> None:
-    rows: list[tuple[str, str, int | None, str]] = []
-    for folder_name in ("pokeballs", "items"):
+    seen: dict[str, tuple[str, str, int | None, str]] = {}
+    for folder_name in ("pokeballs", "items", "equipment"):
         folder = ASSETS_DIR / folder_name
         if not folder.exists():
             continue
         for path in sorted(folder.glob("*.png"), key=lambda p: p.stem):
             if path.stem not in POKEBALL_PRICES:
                 continue
-            rows.append(
-                (
-                    path.stem,
-                    f"{folder_name}/{path.name}",
-                    POKEBALL_PRICES.get(path.stem),
-                    POKEBALL_DESCRIPTIONS.get(path.stem, ""),
-                )
+            seen[path.stem] = (
+                path.stem,
+                f"{folder_name}/{path.name}",
+                POKEBALL_PRICES.get(path.stem),
+                POKEBALL_DESCRIPTIONS.get(path.stem, ""),
             )
+    rows = list(seen.values())
     if not rows:
         return
 
@@ -208,18 +237,10 @@ def _seed_shop_items(conn: sqlite3.Connection) -> None:
     conn.executemany(
         """
         UPDATE shop_items
-        SET price = ?
+        SET asset_path = ?, price = ?, description = ?
         WHERE name = ?
         """,
-        [(price, name) for name, _, price, _ in rows if price is not None],
-    )
-    conn.executemany(
-        """
-        UPDATE shop_items
-        SET description = ?
-        WHERE name = ?
-        """,
-        [(desc, name) for name, _, _, desc in rows if desc],
+        [(asset, price, desc, name) for name, asset, price, desc in rows],
     )
 
 

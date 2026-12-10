@@ -36,7 +36,8 @@ GRID_COLUMNS = 4
 
 SHOP_CATEGORIES: list[tuple[str, str, str]] = [
     ("pokeballs", "Pokeballs", "pokeballs/Poke Ball.png"),
-    ("items", "Friendship Items", "items/Soothe Bell.png"),
+    ("items", "Friendship Items", "items/Pomeg Berry.png"),
+    ("equipment", "Passive Items", "equipment/Amulet Coin.png"),
 ]
 
 
