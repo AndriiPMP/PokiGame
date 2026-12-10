@@ -14,6 +14,7 @@ DATA_DIR = Path(__file__).resolve().parent / "data"
 ELEMENTS_FILE = DATA_DIR / "pokemon_elements.json"
 STAGES_FILE = DATA_DIR / "pokemon_stages.json"
 RARITIES_FILE = DATA_DIR / "pokemon_rarities.json"
+DESCRIPTIONS_FILE = DATA_DIR / "pokemon_descriptions.json"
 
 POKEBALL_PRICES: dict[str, int] = {
     "Poke Ball": 10,
@@ -119,6 +120,12 @@ def _load_pokemon_rarities() -> dict[str, str]:
     return json.loads(RARITIES_FILE.read_text(encoding="utf-8"))
 
 
+def _load_pokemon_descriptions() -> dict[str, str]:
+    if not DESCRIPTIONS_FILE.exists():
+        return {}
+    return json.loads(DESCRIPTIONS_FILE.read_text(encoding="utf-8"))
+
+
 def _seed_pokemon_catalog(conn: sqlite3.Connection) -> None:
     if not ASSETS_DIR.exists():
         return
@@ -126,6 +133,7 @@ def _seed_pokemon_catalog(conn: sqlite3.Connection) -> None:
     elements = _load_pokemon_elements()
     stages = _load_pokemon_stages()
     rarities = _load_pokemon_rarities()
+    descriptions = _load_pokemon_descriptions()
     sprites = sorted(
         ASSETS_DIR.glob("gen*/*.png"),
         key=lambda path: (path.parent.name, path.stem),
@@ -138,27 +146,28 @@ def _seed_pokemon_catalog(conn: sqlite3.Connection) -> None:
             f"{path.parent.name}/{path.name}",
             stages.get(path.stem, 1),
             rarities.get(path.stem, "Common"),
+            descriptions.get(path.stem, ""),
         )
         for path in sprites
     ]
     conn.executemany(
         """
         INSERT OR IGNORE INTO pokemon (
-            name, generation, element, asset_path, stage, rarity
+            name, generation, element, asset_path, stage, rarity, description
         )
-        VALUES (?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
         """,
         rows,
     )
     conn.executemany(
         """
         UPDATE pokemon
-        SET element = ?, asset_path = ?, stage = ?, rarity = ?
+        SET element = ?, asset_path = ?, stage = ?, rarity = ?, description = ?
         WHERE name = ?
         """,
         [
-            (element, asset_path, stage, rarity, name)
-            for name, _, element, asset_path, stage, rarity in rows
+            (element, asset_path, stage, rarity, description, name)
+            for name, _, element, asset_path, stage, rarity, description in rows
         ],
     )
 
@@ -216,12 +225,6 @@ def _seed_shop_items(conn: sqlite3.Connection) -> None:
 
 def init_db() -> None:
     with _connect() as conn:
-        owned_cols = {
-            row["name"] for row in conn.execute("PRAGMA table_info(owned_pokemon)").fetchall()
-        }
-        if owned_cols and not {"pokemon_id", "evolves_to_id", "evolution_level"} <= owned_cols:
-            conn.execute("DROP TABLE owned_pokemon")
-
         conn.executescript(
             """
             CREATE TABLE IF NOT EXISTS player (
@@ -240,7 +243,8 @@ def init_db() -> None:
                 element TEXT NOT NULL DEFAULT '',
                 asset_path TEXT NOT NULL,
                 stage INTEGER NOT NULL DEFAULT 1,
-                rarity TEXT NOT NULL DEFAULT 'Common'
+                rarity TEXT NOT NULL DEFAULT 'Common',
+                description TEXT NOT NULL DEFAULT ''
             );
 
             CREATE TABLE IF NOT EXISTS owned_pokemon (
@@ -248,8 +252,8 @@ def init_db() -> None:
                 pokemon_id INTEGER NOT NULL UNIQUE REFERENCES pokemon(id),
                 xp INTEGER NOT NULL DEFAULT 0,
                 level INTEGER NOT NULL DEFAULT 1,
-                evolves_to_id INTEGER REFERENCES pokemon(id),
-                evolution_level INTEGER,
+                friendship_level INTEGER NOT NULL DEFAULT 0,
+                friendship_xp INTEGER NOT NULL DEFAULT 0,
                 obtained_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             );
 
@@ -280,6 +284,20 @@ def init_db() -> None:
             conn.execute("ALTER TABLE pokemon ADD COLUMN stage INTEGER NOT NULL DEFAULT 1")
         if "rarity" not in pokemon_cols:
             conn.execute("ALTER TABLE pokemon ADD COLUMN rarity TEXT NOT NULL DEFAULT 'Common'")
+        if "description" not in pokemon_cols:
+            conn.execute("ALTER TABLE pokemon ADD COLUMN description TEXT NOT NULL DEFAULT ''")
+
+        owned_cols = {
+            row["name"] for row in conn.execute("PRAGMA table_info(owned_pokemon)").fetchall()
+        }
+        if "friendship_level" not in owned_cols:
+            conn.execute(
+                "ALTER TABLE owned_pokemon ADD COLUMN friendship_level INTEGER NOT NULL DEFAULT 0"
+            )
+        if "friendship_xp" not in owned_cols:
+            conn.execute(
+                "ALTER TABLE owned_pokemon ADD COLUMN friendship_xp INTEGER NOT NULL DEFAULT 0"
+            )
 
         shop_cols = {
             row["name"] for row in conn.execute("PRAGMA table_info(shop_items)").fetchall()
@@ -327,7 +345,7 @@ def get_all_pokemon() -> list[Pokemon]:
     with _connect() as conn:
         rows = conn.execute(
             """
-            SELECT id, name, generation, element, asset_path, stage, rarity
+            SELECT id, name, generation, element, asset_path, stage, rarity, description
             FROM pokemon
             ORDER BY generation, name
             """
@@ -339,7 +357,7 @@ def get_pokemon_by_name(name: str) -> Pokemon | None:
     with _connect() as conn:
         row = conn.execute(
             """
-            SELECT id, name, generation, element, asset_path, stage, rarity
+            SELECT id, name, generation, element, asset_path, stage, rarity, description
             FROM pokemon
             WHERE name = ?
             """,
@@ -360,8 +378,9 @@ def get_owned_pokemon() -> list[OwnedPokemon]:
                 p.asset_path,
                 op.xp,
                 op.level,
-                op.evolves_to_id,
-                op.evolution_level,
+                op.friendship_level,
+                op.friendship_xp,
+                p.description,
                 op.obtained_at
             FROM owned_pokemon op
             JOIN pokemon p ON p.id = op.pokemon_id
@@ -397,8 +416,9 @@ def get_owned_pokemon_by_name(name: str) -> OwnedPokemon | None:
                 p.asset_path,
                 op.xp,
                 op.level,
-                op.evolves_to_id,
-                op.evolution_level,
+                op.friendship_level,
+                op.friendship_xp,
+                p.description,
                 op.obtained_at
             FROM owned_pokemon op
             JOIN pokemon p ON p.id = op.pokemon_id
@@ -421,11 +441,7 @@ def update_owned_pokemon_progress(pokemon_id: int, level: int, xp: int) -> None:
         )
 
 
-def add_owned_pokemon(
-    name: str,
-    evolves_to_id: int | None = None,
-    evolution_level: int | None = None,
-) -> bool:
+def add_owned_pokemon(name: str) -> bool:
     with _connect() as conn:
         pokemon_row = conn.execute(
             "SELECT id FROM pokemon WHERE name = ?",
@@ -435,14 +451,10 @@ def add_owned_pokemon(
             return False
         cursor = conn.execute(
             """
-            INSERT OR IGNORE INTO owned_pokemon (
-                pokemon_id,
-                evolves_to_id,
-                evolution_level
-            )
-            VALUES (?, ?, ?)
+            INSERT OR IGNORE INTO owned_pokemon (pokemon_id)
+            VALUES (?)
             """,
-            (int(pokemon_row["id"]), evolves_to_id, evolution_level),
+            (int(pokemon_row["id"]),),
         )
         return cursor.rowcount > 0
 

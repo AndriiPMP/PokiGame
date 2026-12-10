@@ -3,6 +3,8 @@ from __future__ import annotations
 import sqlite3
 from dataclasses import dataclass
 
+MAX_FRIENDSHIP_LEVEL = 25
+
 
 @dataclass
 class OwnedPokemon:
@@ -13,8 +15,9 @@ class OwnedPokemon:
     asset_path: str
     xp: int = 0
     level: int = 1
-    evolves_to_id: int | None = None
-    evolution_level: int | None = None
+    friendship_level: int = 0
+    friendship_xp: int = 0
+    description: str = ""
     obtained_at: str = ""
 
     @classmethod
@@ -27,9 +30,8 @@ class OwnedPokemon:
             asset_path=str(row["asset_path"]),
             xp=int(row["xp"]),
             level=int(row["level"]),
-            evolves_to_id=(int(row["evolves_to_id"]) if row["evolves_to_id"] is not None else None),
-            evolution_level=(
-                int(row["evolution_level"]) if row["evolution_level"] is not None else None
-            ),
+            friendship_level=min(MAX_FRIENDSHIP_LEVEL, max(0, int(row["friendship_level"]))),
+            friendship_xp=max(0, int(row["friendship_xp"])),
+            description=str(row["description"]),
             obtained_at=str(row["obtained_at"]),
         )
