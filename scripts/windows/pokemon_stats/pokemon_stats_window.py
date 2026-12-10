@@ -4,11 +4,15 @@ from collections.abc import Callable
 from pathlib import Path
 
 from aqt.qt import (
+    QColor,
     QComboBox,
     QDialog,
     QFrame,
     QHBoxLayout,
+    QIcon,
     QLabel,
+    QPainter,
+    QPen,
     QPixmap,
     QProgressBar,
     QPushButton,
@@ -88,6 +92,21 @@ def _make_type_badge(element_name: str, parent: QWidget) -> QLabel:
     return badge
 
 
+def _make_green_check_icon() -> QIcon:
+    pixmap = QPixmap(16, 16)
+    pixmap.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(pixmap)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    pen = QPen(QColor("#22c55e"), 2.4)
+    pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+    pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+    painter.setPen(pen)
+    painter.drawLine(3, 8, 6, 12)
+    painter.drawLine(6, 12, 13, 4)
+    painter.end()
+    return QIcon(pixmap)
+
+
 def _make_stat_bar(chunk_color: str, parent: QWidget) -> QProgressBar:
     bar = QProgressBar(parent)
     bar.setRange(0, 100)
@@ -125,8 +144,9 @@ class PokemonStatsWindow(QDialog):
         self.resize(580, 560)
 
         self._ability_stats: dict[str, OwnedPokemonAbility] = {}
-        self._selected_skills: list[str] = []
+        self._selected_skills: list[str | None] = [None] * MAX_EQUIPPED_SKILLS
         self._skill_rows: list[tuple[QLabel, QLabel, QProgressBar]] = []
+        self._check_icon = _make_green_check_icon()
 
         self._setup_ui()
 
@@ -278,7 +298,8 @@ class PokemonStatsWindow(QDialog):
         self._ability_stats = {
             ab.ability_name: ab for ab in get_owned_pokemon_abilities(self._pokemon.id)
         }
-        self._selected_skills = owned_abilities[:MAX_EQUIPPED_SKILLS]
+        for idx, ab_name in enumerate(owned_abilities[:MAX_EQUIPPED_SKILLS]):
+            self._selected_skills[idx] = ab_name
 
         skills_header = QHBoxLayout()
         skills_header.setSpacing(10)
@@ -287,7 +308,7 @@ class PokemonStatsWindow(QDialog):
         self._skill_combo.addItem("Выбрать скил")
         for ab_name in owned_abilities:
             self._skill_combo.addItem(ab_name)
-        self._skill_combo.currentIndexChanged.connect(self._on_skill_selected)
+        self._skill_combo.activated.connect(self._on_skill_selected)
         skills_header.addWidget(self._skill_combo, stretch=1)
 
         opened_count = len(owned_abilities)
@@ -302,7 +323,7 @@ class PokemonStatsWindow(QDialog):
             skill_row = QHBoxLayout()
             skill_row.setSpacing(10)
 
-            name_lbl = QLabel("• не выбрал", self)
+            name_lbl = QLabel("• не выбран", self)
             name_lbl.setMinimumWidth(140)
             name_lbl.setStyleSheet("font-size: 13px;")
             skill_row.addWidget(name_lbl)
@@ -354,9 +375,17 @@ class PokemonStatsWindow(QDialog):
         root_layout.addWidget(desc_frame, stretch=1)
 
     def _refresh_skill_rows(self) -> None:
+        selected_set = {s for s in self._selected_skills if s is not None}
+        for i in range(1, self._skill_combo.count()):
+            ab_name = self._skill_combo.itemText(i)
+            self._skill_combo.setItemIcon(
+                i,
+                self._check_icon if ab_name in selected_set else QIcon(),
+            )
+
         for idx, (name_lbl, lvl_lbl, bar) in enumerate(self._skill_rows):
-            if idx < len(self._selected_skills):
-                ab_name = self._selected_skills[idx]
+            ab_name = self._selected_skills[idx]
+            if ab_name is not None:
                 ab_data = self._ability_stats.get(ab_name)
                 level = ab_data.level if ab_data is not None else 1
                 xp = ab_data.xp if ab_data is not None else 0
@@ -365,7 +394,7 @@ class PokemonStatsWindow(QDialog):
                 bar.setValue(min(100, max(0, round((level / MAX_SKILL_LEVEL) * 100))))
                 bar.setToolTip(f"{ab_name}: уровень {level} из {MAX_SKILL_LEVEL} (XP: {xp})")
             else:
-                name_lbl.setText("• не выбрал")
+                name_lbl.setText("• не выбран")
                 lvl_lbl.setText("—")
                 bar.setValue(0)
                 bar.setToolTip("")
@@ -374,13 +403,18 @@ class PokemonStatsWindow(QDialog):
         if index <= 0:
             return
         ab_name = self._skill_combo.itemText(index)
-        if (
-            ab_name not in self._selected_skills
-            and len(self._selected_skills) < MAX_EQUIPPED_SKILLS
-        ):
-            self._selected_skills.append(ab_name)
-            self._refresh_skill_rows()
+        if ab_name in self._selected_skills:
+            selected_count = sum(1 for s in self._selected_skills if s is not None)
+            if selected_count > 1:
+                slot = self._selected_skills.index(ab_name)
+                self._selected_skills[slot] = None
+        elif None in self._selected_skills:
+            slot = self._selected_skills.index(None)
+            self._selected_skills[slot] = ab_name
+        self._refresh_skill_rows()
+        self._skill_combo.blockSignals(True)
         self._skill_combo.setCurrentIndex(0)
+        self._skill_combo.blockSignals(False)
 
     def _on_rename_clicked(self) -> None:
         pass
