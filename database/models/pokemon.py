@@ -9,7 +9,10 @@ class Pokemon:
     id: int
     name: str
     generation: str
+    element: str
     asset_path: str
+    stage: int = 1
+    rarity: str = "Common"
 
     @classmethod
     def from_row(cls, row: sqlite3.Row) -> Pokemon:
@@ -17,5 +20,8 @@ class Pokemon:
             id=int(row["id"]),
             name=str(row["name"]),
             generation=str(row["generation"]),
+            element=str(row["element"]),
             asset_path=str(row["asset_path"]),
+            stage=int(row["stage"]),
+            rarity=str(row["rarity"]),
         )

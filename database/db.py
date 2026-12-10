@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import sqlite3
 from pathlib import Path
 
@@ -9,6 +10,9 @@ ADDON_ROOT = Path(__file__).resolve().parents[1]
 ASSETS_DIR = ADDON_ROOT / "assets"
 USER_FILES_DIR = ADDON_ROOT / "user_files"
 DB_PATH = USER_FILES_DIR / "pokedons.db"
+ELEMENTS_FILE = Path(__file__).resolve().parent / "pokemon_elements.json"
+STAGES_FILE = Path(__file__).resolve().parent / "pokemon_stages.json"
+RARITIES_FILE = Path(__file__).resolve().parent / "pokemon_rarities.json"
 
 POKEBALL_PRICES: dict[str, int] = {
     "Poke Ball": 10,
@@ -83,21 +87,65 @@ def _connect() -> sqlite3.Connection:
     return conn
 
 
+def _load_pokemon_elements() -> dict[str, str]:
+    if not ELEMENTS_FILE.exists():
+        return {}
+    return json.loads(ELEMENTS_FILE.read_text(encoding="utf-8"))
+
+
+def _load_pokemon_stages() -> dict[str, int]:
+    if not STAGES_FILE.exists():
+        return {}
+    return json.loads(STAGES_FILE.read_text(encoding="utf-8"))
+
+
+def _load_pokemon_rarities() -> dict[str, str]:
+    if not RARITIES_FILE.exists():
+        return {}
+    return json.loads(RARITIES_FILE.read_text(encoding="utf-8"))
+
+
 def _seed_pokemon_catalog(conn: sqlite3.Connection) -> None:
     if not ASSETS_DIR.exists():
         return
 
+    elements = _load_pokemon_elements()
+    stages = _load_pokemon_stages()
+    rarities = _load_pokemon_rarities()
     sprites = sorted(
         ASSETS_DIR.glob("gen*/*.png"),
         key=lambda path: (path.parent.name, path.stem),
     )
-    rows = [(path.stem, path.parent.name, f"{path.parent.name}/{path.name}") for path in sprites]
+    rows = [
+        (
+            path.stem,
+            path.parent.name,
+            elements.get(path.stem, ""),
+            f"{path.parent.name}/{path.name}",
+            stages.get(path.stem, 1),
+            rarities.get(path.stem, "Common"),
+        )
+        for path in sprites
+    ]
     conn.executemany(
         """
-        INSERT OR IGNORE INTO pokemon (name, generation, asset_path)
-        VALUES (?, ?, ?)
+        INSERT OR IGNORE INTO pokemon (
+            name, generation, element, asset_path, stage, rarity
+        )
+        VALUES (?, ?, ?, ?, ?, ?)
         """,
         rows,
+    )
+    conn.executemany(
+        """
+        UPDATE pokemon
+        SET element = ?, asset_path = ?, stage = ?, rarity = ?
+        WHERE name = ?
+        """,
+        [
+            (element, asset_path, stage, rarity, name)
+            for name, _, element, asset_path, stage, rarity in rows
+        ],
     )
 
 
@@ -164,7 +212,10 @@ def init_db() -> None:
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 name TEXT NOT NULL UNIQUE,
                 generation TEXT NOT NULL,
-                asset_path TEXT NOT NULL
+                element TEXT NOT NULL DEFAULT '',
+                asset_path TEXT NOT NULL,
+                stage INTEGER NOT NULL DEFAULT 1,
+                rarity TEXT NOT NULL DEFAULT 'Common'
             );
 
             CREATE TABLE IF NOT EXISTS owned_pokemon (
@@ -194,6 +245,16 @@ def init_db() -> None:
             );
             """
         )
+
+        pokemon_cols = {
+            row["name"] for row in conn.execute("PRAGMA table_info(pokemon)").fetchall()
+        }
+        if "element" not in pokemon_cols:
+            conn.execute("ALTER TABLE pokemon ADD COLUMN element TEXT NOT NULL DEFAULT ''")
+        if "stage" not in pokemon_cols:
+            conn.execute("ALTER TABLE pokemon ADD COLUMN stage INTEGER NOT NULL DEFAULT 1")
+        if "rarity" not in pokemon_cols:
+            conn.execute("ALTER TABLE pokemon ADD COLUMN rarity TEXT NOT NULL DEFAULT 'Common'")
 
         shop_cols = {
             row["name"] for row in conn.execute("PRAGMA table_info(shop_items)").fetchall()
@@ -241,7 +302,7 @@ def get_all_pokemon() -> list[Pokemon]:
     with _connect() as conn:
         rows = conn.execute(
             """
-            SELECT id, name, generation, asset_path
+            SELECT id, name, generation, element, asset_path, stage, rarity
             FROM pokemon
             ORDER BY generation, name
             """
@@ -253,7 +314,7 @@ def get_pokemon_by_name(name: str) -> Pokemon | None:
     with _connect() as conn:
         row = conn.execute(
             """
-            SELECT id, name, generation, asset_path
+            SELECT id, name, generation, element, asset_path, stage, rarity
             FROM pokemon
             WHERE name = ?
             """,
