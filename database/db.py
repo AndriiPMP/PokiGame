@@ -82,6 +82,15 @@ POKEBALL_PRICES: dict[str, int] = {
     "Shiny Stone": 110,
     "Dusk Stone": 110,
     "Dawn Stone": 110,
+    # Battle items
+    "X Accuracy": 25,
+    "Guard Spec.": 25,
+    "X Defense": 30,
+    "X Sp. Def": 30,
+    "X Speed": 30,
+    "X Attack": 35,
+    "X Sp. Atk": 35,
+    "Dire Hit": 45,
 }
 
 POKEBALL_DESCRIPTIONS: dict[str, str] = {
@@ -169,6 +178,17 @@ POKEBALL_DESCRIPTIONS: dict[str, str] = {
     "Shiny Stone": "Сияющий камень. Вызывает эволюцию у редких светлых покемонов.",
     "Dusk Stone": "Сумеречный камень. Вызывает эволюцию у покемонов стихий Dark и Ghost.",
     "Dawn Stone": "Камень рассвета. Вызывает эволюцию у особых покемонов.",
+    # Battle items
+    "X Attack": "Боевой предмет. Резко повышает физическую атаку покемона на один бой.",
+    "X Defense": "Боевой предмет. Резко повышает физическую защиту покемона на один бой.",
+    "X Speed": "Боевой предмет. Резко повышает скорость покемона на один бой.",
+    "X Sp. Atk": "Боевой предмет. Резко повышает специальную атаку покемона на один бой.",
+    "X Sp. Def": "Боевой предмет. Резко повышает специальную защиту покемона на один бой.",
+    "X Accuracy": "Боевой предмет. Повышает точность атак покемона на один бой.",
+    "Dire Hit": "Боевой предмет. Повышает шанс критического удара покемона на один бой.",
+    "Guard Spec.": (
+        "Боевой предмет. Защищает характеристики покемона от снижения на несколько ходов."
+    ),
 }
 
 
@@ -252,7 +272,14 @@ def _seed_pokemon_catalog(conn: sqlite3.Connection) -> None:
 
 def _seed_shop_items(conn: sqlite3.Connection) -> None:
     seen: dict[str, tuple[str, str, int | None, str]] = {}
-    for folder_name in ("pokeballs", "items", "equipment", "medicine", "stones"):
+    for folder_name in (
+        "pokeballs",
+        "items",
+        "equipment",
+        "medicine",
+        "stones",
+        "battle_items",
+    ):
         folder = ASSETS_DIR / folder_name
         if not folder.exists():
             continue
