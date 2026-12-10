@@ -90,10 +90,15 @@ class BagItemCard(QFrame):
 
 
 class BagWindow(QDialog):
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(
+        self,
+        parent: QWidget | None = None,
+        on_item_used: Callable[[], None] | None = None,
+    ) -> None:
         super().__init__(parent)
         self.setWindowTitle("PokeDons — Рюкзак")
         self.resize(630, 600)
+        self._on_item_used = on_item_used
         self._active_child_window: QDialog | None = None
 
         init_db()
@@ -126,6 +131,8 @@ class BagWindow(QDialog):
         if window is not None:
             self._active_child_window = window
             self.refresh()
+            if self._on_item_used is not None:
+                self._on_item_used()
 
     def refresh(self) -> None:
         while self._grid_layout.count():

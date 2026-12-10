@@ -18,9 +18,19 @@ from aqt.qt import (
 )
 
 try:
-    from ....database import OwnedPokemon, get_owned_pokemon, init_db
+    from ....database import (
+        OwnedPokemon,
+        get_all_pokemon,
+        get_owned_pokemon,
+        init_db,
+    )
 except ImportError:
-    from database import OwnedPokemon, get_owned_pokemon, init_db
+    from database import (
+        OwnedPokemon,
+        get_all_pokemon,
+        get_owned_pokemon,
+        init_db,
+    )
 
 ADDON_ROOT = Path(__file__).resolve().parents[3]
 ASSETS_DIR = ADDON_ROOT / "assets"
@@ -99,6 +109,20 @@ class PokemonListWindow(QDialog):
     def _setup_ui(self) -> None:
         layout = QVBoxLayout(self)
         layout.setContentsMargins(12, 12, 12, 12)
+        layout.setSpacing(8)
+
+        self._counter_label = QLabel(self)
+        self._counter_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._counter_label.setStyleSheet(
+            """
+            font-size: 14px;
+            font-weight: bold;
+            padding: 6px 12px;
+            border: 1px solid rgba(128, 128, 128, 0.35);
+            border-radius: 6px;
+            """
+        )
+        layout.addWidget(self._counter_label)
 
         self._empty_label = QLabel("У вас пока нет покемонов", self)
         self._empty_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -123,6 +147,8 @@ class PokemonListWindow(QDialog):
 
     def refresh(self) -> None:
         owned = get_owned_pokemon()
+        total = len(get_all_pokemon())
+        self._counter_label.setText(f"В коллекции: {len(owned)} / {total}")
         self._model.set_pokemon(owned)
         has_any = bool(owned)
         self._list_view.setVisible(has_any)

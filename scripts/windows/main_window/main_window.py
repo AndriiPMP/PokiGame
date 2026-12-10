@@ -192,9 +192,13 @@ class PokeDonsWindow(QMainWindow):
         self._shop_window.raise_()
         self._shop_window.activateWindow()
 
+    def _on_bag_item_used(self) -> None:
+        if self._pokemon_list_window is not None:
+            self._pokemon_list_window.refresh()
+
     def open_bag(self) -> None:
         if self._bag_window is None:
-            self._bag_window = BagWindow(self)
+            self._bag_window = BagWindow(self, on_item_used=self._on_bag_item_used)
         else:
             self._bag_window.refresh()
         self._bag_window.show()
