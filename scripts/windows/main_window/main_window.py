@@ -15,6 +15,12 @@ from aqt.qt import (
     QWidget,
 )
 
+try:
+    from ....database import get_coins, init_db
+    from ....database import set_coins as db_set_coins
+except ImportError:
+    from database import get_coins, init_db
+    from database import set_coins as db_set_coins
 from ..pokemon_list_window import PokemonListWindow
 
 ADDON_ROOT = Path(__file__).resolve().parents[3]
@@ -27,6 +33,8 @@ class PokeDonsWindow(QMainWindow):
         self.setWindowTitle("PokeDons")
         self.resize(420, 500)
         self._pokemon_list_window: PokemonListWindow | None = None
+        init_db()
+        self._coins = get_coins()
 
         self._setup_ui()
 
@@ -55,6 +63,23 @@ class PokeDonsWindow(QMainWindow):
         open_list_btn.clicked.connect(self.open_pokemon_list)
         top_bar.addWidget(open_list_btn)
         top_bar.addStretch()
+
+        self._coins_label = QLabel(str(self._coins), central)
+        self._coins_label.setStyleSheet("font-size: 18px; font-weight: bold;")
+        top_bar.addWidget(self._coins_label)
+
+        coin_icon_label = QLabel(central)
+        coin_path = ASSETS_DIR / "ui" / "coin.png"
+        if coin_path.exists():
+            coin_pixmap = QPixmap(str(coin_path)).scaled(
+                28,
+                28,
+                Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.FastTransformation,
+            )
+            coin_icon_label.setPixmap(coin_pixmap)
+        top_bar.addWidget(coin_icon_label)
+
         root_layout.addLayout(top_bar)
 
         content_layout = QVBoxLayout()
@@ -90,6 +115,10 @@ class PokeDonsWindow(QMainWindow):
         root_layout.addStretch()
 
         self.setCentralWidget(central)
+
+    def set_coins(self, amount: int) -> None:
+        self._coins = db_set_coins(amount)
+        self._coins_label.setText(str(self._coins))
 
     def open_pokemon_list(self) -> None:
         if self._pokemon_list_window is None:
