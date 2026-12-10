@@ -58,6 +58,19 @@ POKEBALL_PRICES: dict[str, int] = {
     "Exp. Share": 130,
     "Lucky Egg": 140,
     "Amulet Coin": 150,
+    # Medicine / healing items
+    "Potion": 10,
+    "Fresh Water": 15,
+    "Soda Pop": 20,
+    "Full Heal": 20,
+    "Super Potion": 25,
+    "Lemonade": 30,
+    "Moomoo Milk": 35,
+    "Hyper Potion": 45,
+    "Revive": 50,
+    "Max Potion": 65,
+    "Full Restore": 80,
+    "Max Revive": 90,
 }
 
 POKEBALL_DESCRIPTIONS: dict[str, str] = {
@@ -121,6 +134,19 @@ POKEBALL_DESCRIPTIONS: dict[str, str] = {
     "Choice Band": "Пассивный предмет. Усиливает физическую силу покемона.",
     "Choice Specs": "Пассивный предмет. Усиливает специальные способности покемона.",
     "Choice Scarf": "Пассивный предмет. Значительно повышает скорость покемона.",
+    # Medicine / healing items
+    "Potion": "Лекарство. Восстанавливает 20 HP покемона.",
+    "Fresh Water": "Чистая вода. Восстанавливает 30 HP покемона.",
+    "Soda Pop": "Газировка. Восстанавливает 50 HP покемона.",
+    "Full Heal": "Универсальное лекарство. Снимает все негативные эффекты.",
+    "Super Potion": "Улучшенное зелье. Восстанавливает 60 HP покемона.",
+    "Lemonade": "Сладкий лимонад. Восстанавливает 70 HP покемона.",
+    "Moomoo Milk": "Питательное молоко. Восстанавливает 100 HP покемона.",
+    "Hyper Potion": "Мощное зелье. Восстанавливает 120 HP покемона.",
+    "Revive": "Оживляет ослабевшего покемона и восстанавливает 50% его HP.",
+    "Max Potion": "Элитное зелье. Полностью восстанавливает HP покемона.",
+    "Full Restore": "Полностью восстанавливает HP и снимает все негативные эффекты.",
+    "Max Revive": "Оживляет ослабевшего покемона и полностью восстанавливает его HP.",
 }
 
 
@@ -204,7 +230,7 @@ def _seed_pokemon_catalog(conn: sqlite3.Connection) -> None:
 
 def _seed_shop_items(conn: sqlite3.Connection) -> None:
     seen: dict[str, tuple[str, str, int | None, str]] = {}
-    for folder_name in ("pokeballs", "items", "equipment"):
+    for folder_name in ("pokeballs", "items", "equipment", "medicine"):
         folder = ASSETS_DIR / folder_name
         if not folder.exists():
             continue

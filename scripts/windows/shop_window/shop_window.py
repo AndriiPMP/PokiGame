@@ -38,6 +38,7 @@ SHOP_CATEGORIES: list[tuple[str, str, str]] = [
     ("pokeballs", "Pokeballs", "pokeballs/Poke Ball.png"),
     ("items", "Friendship Items", "items/Pomeg Berry.png"),
     ("equipment", "Passive Items", "equipment/Amulet Coin.png"),
+    ("medicine", "Medicine", "medicine/Potion.png"),
 ]
 
 
