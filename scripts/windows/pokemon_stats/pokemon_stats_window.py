@@ -119,11 +119,26 @@ class PokemonStatsWindow(QDialog):
         name_row.addStretch()
         info_col.addLayout(name_row)
 
+        # Полоска здоровья (красная)
+        hp_row = QHBoxLayout()
+        hp_row.setSpacing(8)
+        self._hp_label = QLabel(f"HP. {self._pokemon.hp}/{self._pokemon.max_hp}", self)
+        self._hp_label.setFixedWidth(92)
+        self._hp_label.setStyleSheet("font-size: 13px; font-weight: bold;")
+        hp_row.addWidget(self._hp_label)
+
+        self._hp_bar = _make_stat_bar("#ef4444", self)
+        hp_percent = round((self._pokemon.hp / max(1, self._pokemon.max_hp)) * 100)
+        self._hp_bar.setValue(min(100, max(0, hp_percent)))
+        self._hp_bar.setToolTip(f"{self._pokemon.hp} / {self._pokemon.max_hp} HP")
+        hp_row.addWidget(self._hp_bar, stretch=1)
+        info_col.addLayout(hp_row)
+
         # Полоска уровня и опыта (голубая)
         xp_row = QHBoxLayout()
         xp_row.setSpacing(8)
         self._lvl_label = QLabel(f"LVL. {self._pokemon.level}", self)
-        self._lvl_label.setFixedWidth(72)
+        self._lvl_label.setFixedWidth(92)
         self._lvl_label.setStyleSheet("font-size: 13px; font-weight: bold;")
         xp_row.addWidget(self._lvl_label)
 
@@ -142,7 +157,7 @@ class PokemonStatsWindow(QDialog):
         fp_row = QHBoxLayout()
         fp_row.setSpacing(8)
         self._fp_label = QLabel(f"FP. {self._pokemon.friendship_level}", self)
-        self._fp_label.setFixedWidth(72)
+        self._fp_label.setFixedWidth(92)
         self._fp_label.setStyleSheet("font-size: 13px; font-weight: bold;")
         fp_row.addWidget(self._fp_label)
 

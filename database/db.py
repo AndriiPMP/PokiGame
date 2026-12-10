@@ -252,6 +252,8 @@ def init_db() -> None:
                 pokemon_id INTEGER NOT NULL UNIQUE REFERENCES pokemon(id),
                 xp INTEGER NOT NULL DEFAULT 0,
                 level INTEGER NOT NULL DEFAULT 1,
+                hp INTEGER NOT NULL DEFAULT 20,
+                max_hp INTEGER NOT NULL DEFAULT 20,
                 friendship_level INTEGER NOT NULL DEFAULT 0,
                 friendship_xp INTEGER NOT NULL DEFAULT 0,
                 obtained_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -298,6 +300,10 @@ def init_db() -> None:
             conn.execute(
                 "ALTER TABLE owned_pokemon ADD COLUMN friendship_xp INTEGER NOT NULL DEFAULT 0"
             )
+        if "hp" not in owned_cols:
+            conn.execute("ALTER TABLE owned_pokemon ADD COLUMN hp INTEGER NOT NULL DEFAULT 20")
+        if "max_hp" not in owned_cols:
+            conn.execute("ALTER TABLE owned_pokemon ADD COLUMN max_hp INTEGER NOT NULL DEFAULT 20")
 
         shop_cols = {
             row["name"] for row in conn.execute("PRAGMA table_info(shop_items)").fetchall()
@@ -378,6 +384,8 @@ def get_owned_pokemon() -> list[OwnedPokemon]:
                 p.asset_path,
                 op.xp,
                 op.level,
+                op.hp,
+                op.max_hp,
                 op.friendship_level,
                 op.friendship_xp,
                 p.description,
@@ -416,6 +424,8 @@ def get_owned_pokemon_by_name(name: str) -> OwnedPokemon | None:
                 p.asset_path,
                 op.xp,
                 op.level,
+                op.hp,
+                op.max_hp,
                 op.friendship_level,
                 op.friendship_xp,
                 p.description,

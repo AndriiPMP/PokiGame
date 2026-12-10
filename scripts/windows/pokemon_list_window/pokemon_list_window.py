@@ -10,6 +10,7 @@ from aqt.qt import (
     QLabel,
     QMouseEvent,
     QPixmap,
+    QProgressBar,
     QScrollArea,
     Qt,
     QVBoxLayout,
@@ -87,6 +88,33 @@ class OwnedPokemonCard(QFrame):
             )
             sprite_label.setPixmap(pixmap)
         layout.addWidget(sprite_label)
+
+        hp_bar = QProgressBar(self)
+        hp_bar.setRange(0, max(1, pokemon.max_hp))
+        hp_bar.setValue(pokemon.hp)
+        hp_bar.setTextVisible(False)
+        hp_bar.setFixedHeight(8)
+        hp_bar.setStyleSheet(
+            """
+            QProgressBar {
+                border-left: 2px solid #9ca3af;
+                border-right: 2px solid #9ca3af;
+                border-top: 1px solid rgba(156, 163, 175, 0.35);
+                border-bottom: 1px solid rgba(156, 163, 175, 0.35);
+                border-radius: 0px;
+                background-color: rgba(128, 128, 128, 0.15);
+            }
+            QProgressBar::chunk {
+                background-color: #ef4444;
+            }
+            """
+        )
+        layout.addWidget(hp_bar)
+
+        hp_label = QLabel(f"HP {pokemon.hp}/{pokemon.max_hp}", self)
+        hp_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        hp_label.setStyleSheet("font-size: 11px; color: gray;")
+        layout.addWidget(hp_label)
 
     def mousePressEvent(self, event: QMouseEvent) -> None:
         if event.button() == Qt.MouseButton.LeftButton:
