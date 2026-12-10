@@ -14,6 +14,16 @@ from .pokeball_drop import (
     roll_weighted,
     roll_xp,
 )
+from .power_calculation import (
+    MAX_ACTIVE_SKILLS,
+    SKILL_COUNT_BONUS,
+    SKILL_LEVEL_BONUS,
+    PokemonPowerBreakdown,
+    calculate_max_pokemon_power,
+    calculate_pokemon_power,
+    calculate_pokemon_power_breakdown,
+    calculate_pokemon_power_by_rarity,
+)
 from .review_rewards import (
     REWARD_CORRECT,
     REWARD_KNOWN,
@@ -44,6 +54,7 @@ from .xp_progression import (
 )
 
 __all__ = [
+    "MAX_ACTIVE_SKILLS",
     "MAX_LEVEL",
     "MAX_TM_XP_GAIN",
     "MIN_LEVEL",
@@ -52,11 +63,14 @@ __all__ = [
     "REWARD_CORRECT",
     "REWARD_KNOWN",
     "REWARD_NEW_LEARNED",
+    "SKILL_COUNT_BONUS",
+    "SKILL_LEVEL_BONUS",
     "SKILL_MAX_LEVEL",
     "SKILL_MIN_LEVEL",
     "LevelUpResult",
     "PokeballDropRule",
     "PokemonDrop",
+    "PokemonPowerBreakdown",
     "PurchaseResult",
     "RarityHpConfig",
     "SkillLevelUpResult",
@@ -65,6 +79,10 @@ __all__ = [
     "apply_xp",
     "buy_shop_item",
     "calculate_max_hp",
+    "calculate_max_pokemon_power",
+    "calculate_pokemon_power",
+    "calculate_pokemon_power_breakdown",
+    "calculate_pokemon_power_by_rarity",
     "calculate_reward",
     "get_base_hp",
     "get_pokeball_rule",

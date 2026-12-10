@@ -30,7 +30,12 @@ try:
         get_pokemon_by_name,
         set_active_pokemon,
     )
-    from ...code import xp_progress_ratio, xp_required_for_next_level
+    from ...code import (
+        calculate_max_pokemon_power,
+        calculate_pokemon_power,
+        xp_progress_ratio,
+        xp_required_for_next_level,
+    )
 except ImportError:
     from database import (
         OwnedPokemon,
@@ -40,7 +45,12 @@ except ImportError:
         get_pokemon_by_name,
         set_active_pokemon,
     )
-    from scripts.code import xp_progress_ratio, xp_required_for_next_level
+    from scripts.code import (
+        calculate_max_pokemon_power,
+        calculate_pokemon_power,
+        xp_progress_ratio,
+        xp_required_for_next_level,
+    )
 
 ADDON_ROOT = Path(__file__).resolve().parents[3]
 ASSETS_DIR = ADDON_ROOT / "assets"
@@ -147,6 +157,7 @@ class PokemonStatsWindow(QDialog):
         self._selected_skills: list[str | None] = [None] * MAX_EQUIPPED_SKILLS
         self._skill_rows: list[tuple[QLabel, QLabel, QProgressBar]] = []
         self._check_icon = _make_green_check_icon()
+        self._max_atk = 1
 
         self._setup_ui()
 
@@ -244,6 +255,27 @@ class PokemonStatsWindow(QDialog):
         self._hp_bar.setToolTip(f"{self._pokemon.hp} / {self._pokemon.max_hp} HP")
         hp_row.addWidget(self._hp_bar, stretch=1)
         info_col.addLayout(hp_row)
+
+        # Полоска атаки (оранжевая)
+        rarity = catalog_pokemon.rarity if catalog_pokemon is not None else "Common"
+        total_abilities_for_max = (
+            len([a.strip() for a in catalog_pokemon.ability.split(",") if a.strip()])
+            if catalog_pokemon is not None
+            else 1
+        )
+        self._max_atk = calculate_max_pokemon_power(rarity, total_abilities_for_max)
+
+        atk_row = QHBoxLayout()
+        atk_row.setSpacing(8)
+        self._atk_label = QLabel(f"ATK. 0/{self._max_atk}", self)
+        self._atk_label.setFixedWidth(92)
+        self._atk_label.setStyleSheet("font-size: 13px; font-weight: bold;")
+        atk_row.addWidget(self._atk_label)
+
+        self._atk_bar = _make_stat_bar("#f97316", self)
+        self._atk_bar.setValue(0)
+        atk_row.addWidget(self._atk_bar, stretch=1)
+        info_col.addLayout(atk_row)
 
         # Полоска уровня и опыта (голубая)
         xp_row = QHBoxLayout()
@@ -398,6 +430,17 @@ class PokemonStatsWindow(QDialog):
                 lvl_lbl.setText("—")
                 bar.setValue(0)
                 bar.setToolTip("")
+
+        selected_levels = [
+            self._ability_stats[ab].level if ab in self._ability_stats else 1
+            for ab in self._selected_skills
+            if ab is not None
+        ]
+        current_atk = calculate_pokemon_power(self._pokemon.max_hp, selected_levels)
+        self._atk_label.setText(f"ATK. {current_atk}/{self._max_atk}")
+        atk_percent = round((current_atk / max(1, self._max_atk)) * 100)
+        self._atk_bar.setValue(min(100, max(0, atk_percent)))
+        self._atk_bar.setToolTip(f"Атака: {current_atk} / {self._max_atk}")
 
     def _on_skill_selected(self, index: int) -> None:
         if index <= 0:
