@@ -2,7 +2,18 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from aqt.qt import QLabel, QMainWindow, QPixmap, QPushButton, Qt, QVBoxLayout, QWidget
+from aqt.qt import (
+    QHBoxLayout,
+    QIcon,
+    QLabel,
+    QMainWindow,
+    QPixmap,
+    QPushButton,
+    QSize,
+    Qt,
+    QVBoxLayout,
+    QWidget,
+)
 
 from ..pokemon_list_window import PokemonListWindow
 
@@ -21,14 +32,39 @@ class PokeDonsWindow(QMainWindow):
 
     def _setup_ui(self) -> None:
         central = QWidget(self)
-        layout = QVBoxLayout(central)
-        layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        layout.setSpacing(16)
+        root_layout = QVBoxLayout(central)
+        root_layout.setContentsMargins(12, 12, 12, 12)
+
+        top_bar = QHBoxLayout()
+        top_bar.setContentsMargins(0, 0, 0, 0)
+
+        open_list_btn = QPushButton(central)
+        open_list_btn.setToolTip("Список покемонов")
+        open_list_btn.setFixedSize(44, 44)
+        open_list_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        pokeball_path = ASSETS_DIR / "ui" / "pokeball.png"
+        if pokeball_path.exists():
+            icon_pixmap = QPixmap(str(pokeball_path)).scaled(
+                32,
+                32,
+                Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.FastTransformation,
+            )
+            open_list_btn.setIcon(QIcon(icon_pixmap))
+            open_list_btn.setIconSize(QSize(32, 32))
+        open_list_btn.clicked.connect(self.open_pokemon_list)
+        top_bar.addWidget(open_list_btn)
+        top_bar.addStretch()
+        root_layout.addLayout(top_bar)
+
+        content_layout = QVBoxLayout()
+        content_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        content_layout.setSpacing(16)
 
         title = QLabel("PokeDons", central)
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         title.setStyleSheet("font-size: 24px; font-weight: bold;")
-        layout.addWidget(title)
+        content_layout.addWidget(title)
 
         sprite_label = QLabel(central)
         sprite_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -43,15 +79,15 @@ class PokeDonsWindow(QMainWindow):
             sprite_label.setPixmap(pixmap)
         else:
             sprite_label.setText("Спрайт не найден")
-        layout.addWidget(sprite_label)
+        content_layout.addWidget(sprite_label)
 
         subtitle = QLabel("Окно PokeDons запущено вместе с Anki", central)
         subtitle.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        layout.addWidget(subtitle)
+        content_layout.addWidget(subtitle)
 
-        open_list_btn = QPushButton("Список покемонов", central)
-        open_list_btn.clicked.connect(self.open_pokemon_list)
-        layout.addWidget(open_list_btn)
+        root_layout.addStretch()
+        root_layout.addLayout(content_layout)
+        root_layout.addStretch()
 
         self.setCentralWidget(central)
 
