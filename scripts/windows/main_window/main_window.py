@@ -181,6 +181,8 @@ class PokeDonsWindow(QMainWindow):
     def open_shop(self) -> None:
         if self._shop_window is None:
             self._shop_window = ShopWindow(self)
+        else:
+            self._shop_window.refresh()
         self._shop_window.show()
         self._shop_window.raise_()
         self._shop_window.activateWindow()

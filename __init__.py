@@ -3,6 +3,7 @@ from __future__ import annotations
 from aqt import gui_hooks, mw
 from aqt.qt import QAction
 
+from .scripts.code import register_review_rewards
 from .scripts.windows.main_window import PokeDonsWindow
 
 _window: PokeDonsWindow | None = None
@@ -28,12 +29,18 @@ def on_profile_did_open() -> None:
     show_pokedons_window()
 
 
+def _on_coins_updated(_new_total: int) -> None:
+    if _window is not None:
+        _window.refresh_coins()
+
+
 def init_addon() -> None:
     action = QAction("PokeDons", mw)
     action.triggered.connect(show_pokedons_window)
     mw.form.menuTools.addAction(action)
 
     gui_hooks.profile_did_open.append(on_profile_did_open)
+    register_review_rewards(on_coins_updated=_on_coins_updated)
 
 
 init_addon()
