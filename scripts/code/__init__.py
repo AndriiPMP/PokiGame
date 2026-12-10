@@ -1,3 +1,10 @@
+from .evolution import (
+    REQUIRED_FRIENDSHIP_BY_STAGE,
+    STONE_ELEMENTS,
+    EvolutionCandidate,
+    get_evolution_candidates,
+    required_friendship_for_evolution,
+)
 from .hp_progression import (
     RARITY_HP_CONFIG,
     RarityHpConfig,
@@ -47,7 +54,7 @@ from .skill_xp_progression import (
     skill_xp_required_for_next_level,
 )
 from .tm_drop import TmSkillDrop, get_tm_element, roll_tm_skill_drop, roll_tm_skill_xp
-from .use_item import is_pokeball, is_tm, use_bag_item
+from .use_item import is_evolution_stone, is_pokeball, is_tm, use_bag_item
 from .xp_progression import (
     MAX_LEVEL,
     MIN_LEVEL,
@@ -65,6 +72,7 @@ __all__ = [
     "MIN_LEVEL",
     "MIN_TM_XP_GAIN",
     "RARITY_HP_CONFIG",
+    "REQUIRED_FRIENDSHIP_BY_STAGE",
     "REWARD_CORRECT",
     "REWARD_KNOWN",
     "REWARD_NEW_LEARNED",
@@ -73,6 +81,8 @@ __all__ = [
     "SKILL_MAX_LEVEL",
     "SKILL_MIN_LEVEL",
     "SKILL_XP_MAX_BONUS",
+    "STONE_ELEMENTS",
+    "EvolutionCandidate",
     "LevelUpResult",
     "PokeballDropRule",
     "PokemonDrop",
@@ -91,12 +101,15 @@ __all__ = [
     "calculate_pokemon_power_by_rarity",
     "calculate_reward",
     "get_base_hp",
+    "get_evolution_candidates",
     "get_pokeball_rule",
     "get_tm_element",
+    "is_evolution_stone",
     "is_pokeball",
     "is_tm",
     "max_skill_level_for_pokemon",
     "register_review_rewards",
+    "required_friendship_for_evolution",
     "roll_chance",
     "roll_pokeball_drops",
     "roll_tm_skill_drop",

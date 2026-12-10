@@ -130,9 +130,15 @@ class BagWindow(QDialog):
         window = use_bag_item(item, parent=self)
         if window is not None:
             self._active_child_window = window
+            window.accepted.connect(self._on_child_accepted)
             self.refresh()
             if self._on_item_used is not None:
                 self._on_item_used()
+
+    def _on_child_accepted(self) -> None:
+        self.refresh()
+        if self._on_item_used is not None:
+            self._on_item_used()
 
     def refresh(self) -> None:
         while self._grid_layout.count():

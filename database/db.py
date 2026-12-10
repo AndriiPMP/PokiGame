@@ -854,3 +854,65 @@ def set_shop_item_price(name: str, price: int | None) -> bool:
             (value, name),
         )
         return cursor.rowcount > 0
+
+
+def evolve_owned_pokemon(owned_pokemon_id: int, target_pokemon_name: str) -> bool:
+    """Replace an owned Pokémon's species with its evolved form in-place."""
+    try:
+        from ..scripts.code.hp_progression import calculate_max_hp
+    except ImportError:
+        from scripts.code.hp_progression import calculate_max_hp
+
+    with _connect() as conn:
+        owned_row = conn.execute(
+            """
+            SELECT op.id, op.level, op.hp, op.max_hp, p.name AS current_name
+            FROM owned_pokemon op
+            JOIN pokemon p ON p.id = op.pokemon_id
+            WHERE op.id = ?
+            """,
+            (owned_pokemon_id,),
+        ).fetchone()
+        if owned_row is None:
+            return False
+
+        target_row = conn.execute(
+            "SELECT id, name, rarity FROM pokemon WHERE name = ?",
+            (target_pokemon_name,),
+        ).fetchone()
+        if target_row is None:
+            return False
+
+        already_owned = conn.execute(
+            "SELECT 1 FROM owned_pokemon WHERE pokemon_id = ?",
+            (int(target_row["id"]),),
+        ).fetchone()
+        if already_owned is not None:
+            return False
+
+        new_max_hp = calculate_max_hp(int(owned_row["level"]), str(target_row["rarity"]))
+        old_max_hp = max(1, int(owned_row["max_hp"]))
+        hp_ratio = min(1.0, max(0.0, int(owned_row["hp"]) / old_max_hp))
+        new_hp = max(1, round(new_max_hp * hp_ratio))
+
+        conn.execute(
+            """
+            UPDATE owned_pokemon
+            SET pokemon_id = ?, max_hp = ?, hp = ?
+            WHERE id = ?
+            """,
+            (int(target_row["id"]), new_max_hp, new_hp, owned_pokemon_id),
+        )
+
+        player_row = conn.execute(
+            "SELECT active_pokemon FROM player WHERE id = 1",
+        ).fetchone()
+        if player_row is not None and str(player_row["active_pokemon"]) == str(
+            owned_row["current_name"]
+        ):
+            conn.execute(
+                "UPDATE player SET active_pokemon = ? WHERE id = 1",
+                (str(target_row["name"]),),
+            )
+
+        return True
