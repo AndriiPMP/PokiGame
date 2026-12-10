@@ -16,10 +16,12 @@ from aqt.qt import (
 )
 
 try:
-    from ....database import get_coins, init_db
+    from ....database import add_coins as db_add_coins
+    from ....database import get_player, init_db
     from ....database import set_coins as db_set_coins
 except ImportError:
-    from database import get_coins, init_db
+    from database import add_coins as db_add_coins
+    from database import get_player, init_db
     from database import set_coins as db_set_coins
 from ..pokemon_list_window import PokemonListWindow
 
@@ -34,7 +36,7 @@ class PokeDonsWindow(QMainWindow):
         self.resize(420, 500)
         self._pokemon_list_window: PokemonListWindow | None = None
         init_db()
-        self._coins = get_coins()
+        self._player = get_player()
 
         self._setup_ui()
 
@@ -64,7 +66,7 @@ class PokeDonsWindow(QMainWindow):
         top_bar.addWidget(open_list_btn)
         top_bar.addStretch()
 
-        self._coins_label = QLabel(str(self._coins), central)
+        self._coins_label = QLabel(str(self._player.coins), central)
         self._coins_label.setStyleSheet("font-size: 18px; font-weight: bold;")
         top_bar.addWidget(self._coins_label)
 
@@ -116,9 +118,17 @@ class PokeDonsWindow(QMainWindow):
 
         self.setCentralWidget(central)
 
+    def refresh_coins(self) -> None:
+        self._player = get_player()
+        self._coins_label.setText(str(self._player.coins))
+
     def set_coins(self, amount: int) -> None:
-        self._coins = db_set_coins(amount)
-        self._coins_label.setText(str(self._coins))
+        self._player.coins = db_set_coins(amount)
+        self._coins_label.setText(str(self._player.coins))
+
+    def add_coins(self, delta: int) -> None:
+        self._player.coins = db_add_coins(delta)
+        self._coins_label.setText(str(self._player.coins))
 
     def open_pokemon_list(self) -> None:
         if self._pokemon_list_window is None:

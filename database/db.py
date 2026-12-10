@@ -3,6 +3,8 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
+from .models import OwnedPokemon, Player
+
 ADDON_ROOT = Path(__file__).resolve().parents[1]
 USER_FILES_DIR = ADDON_ROOT / "user_files"
 DB_PATH = USER_FILES_DIR / "pokedons.db"
@@ -39,10 +41,14 @@ def init_db() -> None:
         )
 
 
-def get_coins() -> int:
+def get_player() -> Player:
     with _connect() as conn:
-        row = conn.execute("SELECT coins FROM player WHERE id = 1").fetchone()
-        return int(row["coins"]) if row is not None else 0
+        row = conn.execute("SELECT id, coins, active_pokemon FROM player WHERE id = 1").fetchone()
+        return Player.from_row(row) if row is not None else Player()
+
+
+def get_coins() -> int:
+    return get_player().coins
 
 
 def set_coins(amount: int) -> int:
@@ -62,10 +68,21 @@ def add_coins(delta: int) -> int:
         return int(row["coins"]) if row is not None else 0
 
 
-def get_owned_pokemon() -> set[str]:
+def set_active_pokemon(name: str) -> None:
     with _connect() as conn:
-        rows = conn.execute("SELECT name FROM owned_pokemon").fetchall()
-        return {str(row["name"]) for row in rows}
+        conn.execute("UPDATE player SET active_pokemon = ? WHERE id = 1", (name,))
+
+
+def get_owned_pokemon() -> list[OwnedPokemon]:
+    with _connect() as conn:
+        rows = conn.execute(
+            "SELECT id, name, generation, obtained_at FROM owned_pokemon ORDER BY id"
+        ).fetchall()
+        return [OwnedPokemon.from_row(row) for row in rows]
+
+
+def get_owned_pokemon_names() -> set[str]:
+    return {pokemon.name for pokemon in get_owned_pokemon()}
 
 
 def has_pokemon(name: str) -> bool:
