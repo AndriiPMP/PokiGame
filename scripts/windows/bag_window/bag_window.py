@@ -1,17 +1,16 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 
 from aqt.qt import (
-    QAbstractItemView,
-    QAbstractListModel,
     QDialog,
-    QIcon,
+    QFrame,
+    QGridLayout,
     QLabel,
-    QListView,
-    QModelIndex,
     QPixmap,
-    QSize,
+    QPushButton,
+    QScrollArea,
     Qt,
     QVBoxLayout,
     QWidget,
@@ -24,74 +23,75 @@ except ImportError:
 
 ADDON_ROOT = Path(__file__).resolve().parents[3]
 ASSETS_DIR = ADDON_ROOT / "assets"
-ITEM_ICON_SIZE = 72
+ITEM_SPRITE_SIZE = 64
+GRID_COLUMNS = 4
 
 
-class InventoryGridModel(QAbstractListModel):
+class BagItemCard(QFrame):
     def __init__(
         self,
-        items: list[InventoryItem],
+        item: InventoryItem,
+        on_use: Callable[[InventoryItem], None],
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
-        self._items = items
-        self._icon_cache: dict[int, QIcon] = {}
+        self._item = item
+        self._on_use = on_use
+        self.setObjectName("bagItemCard")
+        self.setFrameShape(QFrame.Shape.StyledPanel)
+        self.setFixedWidth(136)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setStyleSheet(
+            """
+            QFrame#bagItemCard {
+                border: 2px solid rgba(128, 128, 128, 0.25);
+                border-radius: 8px;
+            }
+            QFrame#bagItemCard:hover {
+                border: 2px solid #f5c518;
+            }
+            """
+        )
 
-    def set_items(self, items: list[InventoryItem]) -> None:
-        self.beginResetModel()
-        self._items = items
-        self._icon_cache.clear()
-        self.endResetModel()
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(8, 10, 8, 10)
+        layout.setSpacing(6)
+        layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
-    def rowCount(self, parent: QModelIndex | None = None) -> int:
-        if parent is not None and parent.isValid():
-            return 0
-        return len(self._items)
+        sprite_label = QLabel(self)
+        sprite_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        if item.asset_path:
+            sprite_path = ASSETS_DIR / item.asset_path
+            if sprite_path.exists():
+                pixmap = QPixmap(str(sprite_path)).scaled(
+                    ITEM_SPRITE_SIZE,
+                    ITEM_SPRITE_SIZE,
+                    Qt.AspectRatioMode.KeepAspectRatio,
+                    Qt.TransformationMode.FastTransformation,
+                )
+                sprite_label.setPixmap(pixmap)
+        layout.addWidget(sprite_label)
 
-    def data(self, index: QModelIndex, role: int = Qt.ItemDataRole.DisplayRole):
-        if not index.isValid():
-            return None
+        name_label = QLabel(f"{item.item_name} ({item.quantity})", self)
+        name_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        name_label.setWordWrap(True)
+        name_label.setStyleSheet("font-size: 13px; font-weight: bold;")
+        layout.addWidget(name_label)
 
-        row = index.row()
-        if row < 0 or row >= len(self._items):
-            return None
+        use_btn = QPushButton("Использовать", self)
+        use_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        use_btn.clicked.connect(self._on_use_clicked)
+        layout.addWidget(use_btn)
 
-        item = self._items[row]
-
-        if role == Qt.ItemDataRole.DisplayRole:
-            return f"{item.item_name}\nx{item.quantity}"
-
-        if role == Qt.ItemDataRole.ToolTipRole:
-            category = f" ({item.category})" if item.category else ""
-            return f"{item.item_name}{category} — {item.quantity} шт."
-
-        if role == Qt.ItemDataRole.DecorationRole:
-            icon = self._icon_cache.get(row)
-            if icon is None:
-                pixmap = QPixmap()
-                if item.asset_path:
-                    sprite_path = ASSETS_DIR / item.asset_path
-                    if sprite_path.exists():
-                        pixmap = QPixmap(str(sprite_path))
-                if not pixmap.isNull():
-                    pixmap = pixmap.scaled(
-                        ITEM_ICON_SIZE,
-                        ITEM_ICON_SIZE,
-                        Qt.AspectRatioMode.KeepAspectRatio,
-                        Qt.TransformationMode.FastTransformation,
-                    )
-                icon = QIcon(pixmap)
-                self._icon_cache[row] = icon
-            return icon
-
-        return None
+    def _on_use_clicked(self) -> None:
+        self._on_use(self._item)
 
 
 class BagWindow(QDialog):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setWindowTitle("PokeDons — Рюкзак")
-        self.resize(560, 560)
+        self.resize(630, 600)
 
         init_db()
         self._setup_ui()
@@ -106,25 +106,35 @@ class BagWindow(QDialog):
         self._empty_label.setStyleSheet("font-size: 18px; color: gray;")
         layout.addWidget(self._empty_label)
 
-        self._list_view = QListView(self)
-        self._list_view.setViewMode(QListView.ViewMode.IconMode)
-        self._list_view.setResizeMode(QListView.ResizeMode.Adjust)
-        self._list_view.setMovement(QListView.Movement.Static)
-        self._list_view.setUniformItemSizes(True)
-        self._list_view.setWrapping(True)
-        self._list_view.setWordWrap(True)
-        self._list_view.setIconSize(QSize(ITEM_ICON_SIZE, ITEM_ICON_SIZE))
-        self._list_view.setGridSize(QSize(ITEM_ICON_SIZE + 36, ITEM_ICON_SIZE + 44))
-        self._list_view.setSpacing(6)
-        self._list_view.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
+        self._scroll_area = QScrollArea(self)
+        self._scroll_area.setWidgetResizable(True)
 
-        self._model = InventoryGridModel([], self)
-        self._list_view.setModel(self._model)
-        layout.addWidget(self._list_view)
+        self._grid_container = QWidget(self._scroll_area)
+        self._grid_layout = QGridLayout(self._grid_container)
+        self._grid_layout.setContentsMargins(6, 6, 6, 6)
+        self._grid_layout.setSpacing(10)
+        self._grid_layout.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
+
+        self._scroll_area.setWidget(self._grid_container)
+        layout.addWidget(self._scroll_area)
+
+    def _handle_use(self, item: InventoryItem) -> None:
+        pass
 
     def refresh(self) -> None:
+        while self._grid_layout.count():
+            child = self._grid_layout.takeAt(0)
+            widget = child.widget()
+            if widget is not None:
+                widget.deleteLater()
+
         items = get_inventory()
-        self._model.set_items(items)
         has_any = bool(items)
-        self._list_view.setVisible(has_any)
+        self._scroll_area.setVisible(has_any)
         self._empty_label.setVisible(not has_any)
+
+        for index, item in enumerate(items):
+            row = index // GRID_COLUMNS
+            col = index % GRID_COLUMNS
+            card = BagItemCard(item, self._handle_use, self._grid_container)
+            self._grid_layout.addWidget(card, row, col)
