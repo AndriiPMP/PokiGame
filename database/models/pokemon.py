@@ -14,7 +14,7 @@ class Pokemon:
     stage: int = 1
     rarity: str = "Common"
     description: str = ""
-    ability: str = ""
+    ability: str = "hit"
 
     @classmethod
     def from_row(cls, row: sqlite3.Row) -> Pokemon:
@@ -27,6 +27,5 @@ class Pokemon:
             stage=int(row["stage"]),
             rarity=str(row["rarity"]),
             description=str(row["description"]),
-            skills=str(row["skills"]),
             ability=str(row["ability"]),
         )

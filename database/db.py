@@ -4,7 +4,14 @@ import json
 import sqlite3
 from pathlib import Path
 
-from .models import InventoryItem, OwnedPokemon, Player, Pokemon, ShopItem
+from .models import (
+    InventoryItem,
+    OwnedPokemon,
+    OwnedPokemonAbility,
+    Player,
+    Pokemon,
+    ShopItem,
+)
 
 ADDON_ROOT = Path(__file__).resolve().parents[1]
 ASSETS_DIR = ADDON_ROOT / "assets"
@@ -291,7 +298,7 @@ def _seed_pokemon_catalog(conn: sqlite3.Connection) -> None:
             stages.get(path.stem, 1),
             rarities.get(path.stem, "Common"),
             descriptions.get(path.stem, ""),
-            abilities.get(path.stem, ""),
+            f"hit, {abilities[path.stem]}" if abilities.get(path.stem) else "hit",
         )
         for path in sprites
     ]
@@ -389,8 +396,7 @@ def init_db() -> None:
                 stage INTEGER NOT NULL DEFAULT 1,
                 rarity TEXT NOT NULL DEFAULT 'Common',
                 description TEXT NOT NULL DEFAULT '',
-                skills TEXT NOT NULL DEFAULT '',
-                ability TEXT NOT NULL DEFAULT ''
+                ability TEXT NOT NULL DEFAULT 'hit'
             );
 
             CREATE TABLE IF NOT EXISTS owned_pokemon (
@@ -402,8 +408,17 @@ def init_db() -> None:
                 max_hp INTEGER NOT NULL DEFAULT 20,
                 friendship_level INTEGER NOT NULL DEFAULT 0,
                 friendship_xp INTEGER NOT NULL DEFAULT 0,
-                skills TEXT NOT NULL DEFAULT '',
+                ability TEXT NOT NULL DEFAULT 'hit',
                 obtained_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+
+            CREATE TABLE IF NOT EXISTS owned_pokemon_abilities (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                owned_pokemon_id INTEGER NOT NULL REFERENCES owned_pokemon(id) ON DELETE CASCADE,
+                ability_name TEXT NOT NULL DEFAULT 'hit',
+                xp INTEGER NOT NULL DEFAULT 0,
+                level INTEGER NOT NULL DEFAULT 1,
+                UNIQUE (owned_pokemon_id, ability_name)
             );
 
             CREATE TABLE IF NOT EXISTS inventory (
@@ -435,10 +450,8 @@ def init_db() -> None:
             conn.execute("ALTER TABLE pokemon ADD COLUMN rarity TEXT NOT NULL DEFAULT 'Common'")
         if "description" not in pokemon_cols:
             conn.execute("ALTER TABLE pokemon ADD COLUMN description TEXT NOT NULL DEFAULT ''")
-        if "skills" not in pokemon_cols:
-            conn.execute("ALTER TABLE pokemon ADD COLUMN skills TEXT NOT NULL DEFAULT ''")
         if "ability" not in pokemon_cols:
-            conn.execute("ALTER TABLE pokemon ADD COLUMN ability TEXT NOT NULL DEFAULT ''")
+            conn.execute("ALTER TABLE pokemon ADD COLUMN ability TEXT NOT NULL DEFAULT 'hit'")
 
         owned_cols = {
             row["name"] for row in conn.execute("PRAGMA table_info(owned_pokemon)").fetchall()
@@ -455,8 +468,28 @@ def init_db() -> None:
             conn.execute("ALTER TABLE owned_pokemon ADD COLUMN hp INTEGER NOT NULL DEFAULT 20")
         if "max_hp" not in owned_cols:
             conn.execute("ALTER TABLE owned_pokemon ADD COLUMN max_hp INTEGER NOT NULL DEFAULT 20")
-        if "skills" not in owned_cols:
-            conn.execute("ALTER TABLE owned_pokemon ADD COLUMN skills TEXT NOT NULL DEFAULT ''")
+        if "ability" not in owned_cols:
+            conn.execute("ALTER TABLE owned_pokemon ADD COLUMN ability TEXT NOT NULL DEFAULT 'hit'")
+
+        ability_cols = {
+            row["name"]
+            for row in conn.execute("PRAGMA table_info(owned_pokemon_abilities)").fetchall()
+        }
+        if "xp" not in ability_cols:
+            conn.execute(
+                "ALTER TABLE owned_pokemon_abilities ADD COLUMN xp INTEGER NOT NULL DEFAULT 0"
+            )
+        if "level" not in ability_cols:
+            conn.execute(
+                "ALTER TABLE owned_pokemon_abilities ADD COLUMN level INTEGER NOT NULL DEFAULT 1"
+            )
+
+        conn.execute(
+            """
+            INSERT OR IGNORE INTO owned_pokemon_abilities (owned_pokemon_id, ability_name)
+            SELECT id, 'hit' FROM owned_pokemon
+            """
+        )
 
         shop_cols = {
             row["name"] for row in conn.execute("PRAGMA table_info(shop_items)").fetchall()
@@ -506,7 +539,7 @@ def get_all_pokemon() -> list[Pokemon]:
             """
             SELECT
                 id, name, generation, element, asset_path,
-                stage, rarity, description, skills, ability
+                stage, rarity, description, ability
             FROM pokemon
             ORDER BY generation, name
             """
@@ -520,7 +553,7 @@ def get_pokemon_by_name(name: str) -> Pokemon | None:
             """
             SELECT
                 id, name, generation, element, asset_path,
-                stage, rarity, description, skills, ability
+                stage, rarity, description, ability
             FROM pokemon
             WHERE name = ?
             """,
@@ -546,7 +579,7 @@ def get_owned_pokemon() -> list[OwnedPokemon]:
                 op.friendship_level,
                 op.friendship_xp,
                 p.description,
-                op.skills,
+                op.ability,
                 op.obtained_at
             FROM owned_pokemon op
             JOIN pokemon p ON p.id = op.pokemon_id
@@ -587,7 +620,7 @@ def get_owned_pokemon_by_name(name: str) -> OwnedPokemon | None:
                 op.friendship_level,
                 op.friendship_xp,
                 p.description,
-                op.skills,
+                op.ability,
                 op.obtained_at
             FROM owned_pokemon op
             JOIN pokemon p ON p.id = op.pokemon_id
@@ -596,6 +629,20 @@ def get_owned_pokemon_by_name(name: str) -> OwnedPokemon | None:
             (name,),
         ).fetchone()
         return OwnedPokemon.from_row(row) if row is not None else None
+
+
+def get_owned_pokemon_abilities(owned_pokemon_id: int) -> list[OwnedPokemonAbility]:
+    with _connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT id, owned_pokemon_id, ability_name, xp, level
+            FROM owned_pokemon_abilities
+            WHERE owned_pokemon_id = ?
+            ORDER BY id
+            """,
+            (owned_pokemon_id,),
+        ).fetchall()
+        return [OwnedPokemonAbility.from_row(row) for row in rows]
 
 
 def update_owned_pokemon_progress(pokemon_id: int, level: int, xp: int) -> None:
@@ -625,7 +672,16 @@ def add_owned_pokemon(name: str) -> bool:
             """,
             (int(pokemon_row["id"]),),
         )
-        return cursor.rowcount > 0
+        if cursor.rowcount > 0:
+            conn.execute(
+                """
+                INSERT OR IGNORE INTO owned_pokemon_abilities (owned_pokemon_id, ability_name)
+                VALUES (?, 'hit')
+                """,
+                (int(cursor.lastrowid),),
+            )
+            return True
+        return False
 
 
 def get_inventory() -> list[InventoryItem]:

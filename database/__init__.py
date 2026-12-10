@@ -8,6 +8,7 @@ from .db import (
     get_inventory,
     get_inventory_item,
     get_owned_pokemon,
+    get_owned_pokemon_abilities,
     get_owned_pokemon_by_name,
     get_player,
     get_pokemon_by_name,
@@ -21,12 +22,20 @@ from .db import (
     set_shop_item_price,
     update_owned_pokemon_progress,
 )
-from .models import InventoryItem, OwnedPokemon, Player, Pokemon, ShopItem
+from .models import (
+    InventoryItem,
+    OwnedPokemon,
+    OwnedPokemonAbility,
+    Player,
+    Pokemon,
+    ShopItem,
+)
 
 __all__ = [
     "DB_PATH",
     "InventoryItem",
     "OwnedPokemon",
+    "OwnedPokemonAbility",
     "Player",
     "Pokemon",
     "ShopItem",
@@ -38,6 +47,7 @@ __all__ = [
     "get_inventory",
     "get_inventory_item",
     "get_owned_pokemon",
+    "get_owned_pokemon_abilities",
     "get_owned_pokemon_by_name",
     "get_player",
     "get_pokemon_by_name",
