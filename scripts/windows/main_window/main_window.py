@@ -32,7 +32,7 @@ class PokeDonsWindow(QMainWindow):
 
         sprite_label = QLabel(central)
         sprite_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        sprite_path = ASSETS_DIR / "gen1" / "0025.png"
+        sprite_path = ASSETS_DIR / "gen1" / "Pikachu.png"
         if sprite_path.exists():
             pixmap = QPixmap(str(sprite_path)).scaled(
                 192,
