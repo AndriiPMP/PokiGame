@@ -5,18 +5,21 @@ from pathlib import Path
 
 from aqt.qt import (
     QDialog,
+    QEvent,
     QFrame,
     QGridLayout,
     QHBoxLayout,
     QIcon,
     QLabel,
     QMouseEvent,
+    QObject,
     QPixmap,
     QPushButton,
     QScrollArea,
     QSize,
     Qt,
     QVBoxLayout,
+    QWheelEvent,
     QWidget,
 )
 
@@ -129,6 +132,74 @@ class ShopItemCard(QFrame):
         self._on_buy(self._item)
 
 
+DRAG_THRESHOLD_PX = 6
+
+
+class DraggableCategoryBar(QScrollArea):
+    """Horizontal category strip that scrolls by click-and-drag (or mouse wheel)."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setWidgetResizable(True)
+        self.setFrameShape(QFrame.Shape.NoFrame)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setFixedHeight(48)
+
+        self._container = QWidget(self)
+        self._layout = QHBoxLayout(self._container)
+        self._layout.setContentsMargins(0, 0, 0, 0)
+        self._layout.setSpacing(8)
+        self.setWidget(self._container)
+
+        self._dragging = False
+        self._drag_moved = False
+        self._drag_start_x = 0
+        self._scroll_start = 0
+
+        self.viewport().installEventFilter(self)
+        self._container.installEventFilter(self)
+
+    def add_button(self, button: QPushButton) -> None:
+        button.installEventFilter(self)
+        self._layout.addWidget(button)
+
+    def wheelEvent(self, event: QWheelEvent) -> None:
+        delta = event.angleDelta().y() or event.angleDelta().x()
+        bar = self.horizontalScrollBar()
+        bar.setValue(bar.value() - delta)
+        event.accept()
+
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        etype = event.type()
+        if etype == QEvent.Type.MouseButtonPress and isinstance(event, QMouseEvent):
+            if event.button() == Qt.MouseButton.LeftButton:
+                self._dragging = True
+                self._drag_moved = False
+                self._drag_start_x = int(event.globalPosition().x())
+                self._scroll_start = self.horizontalScrollBar().value()
+        elif etype == QEvent.Type.MouseMove and isinstance(event, QMouseEvent):
+            if self._dragging:
+                dx = int(event.globalPosition().x()) - self._drag_start_x
+                if abs(dx) >= DRAG_THRESHOLD_PX:
+                    self._drag_moved = True
+                if self._drag_moved:
+                    self.horizontalScrollBar().setValue(self._scroll_start - dx)
+                    return True
+        elif (
+            etype == QEvent.Type.MouseButtonRelease
+            and isinstance(event, QMouseEvent)
+            and self._dragging
+            and event.button() == Qt.MouseButton.LeftButton
+        ):
+            was_drag = self._drag_moved
+            self._dragging = False
+            self._drag_moved = False
+            if was_drag:
+                return True
+        return super().eventFilter(watched, event)
+
+
 class ShopWindow(QDialog):
     def __init__(
         self,
@@ -137,7 +208,7 @@ class ShopWindow(QDialog):
     ) -> None:
         super().__init__(parent)
         self.setWindowTitle("PokeDons — Магазин")
-        self.resize(920, 680)
+        self.resize(630, 680)
         self._on_purchase = on_purchase
         self._active_category = "pokeballs"
         self._category_buttons: dict[str, QPushButton] = {}
@@ -164,11 +235,9 @@ class ShopWindow(QDialog):
         layout.setContentsMargins(12, 12, 12, 12)
         layout.setSpacing(10)
 
-        category_bar = QHBoxLayout()
-        category_bar.setContentsMargins(0, 0, 0, 0)
-        category_bar.setSpacing(8)
+        self._category_bar = DraggableCategoryBar(self)
         for category_key, label, icon_rel_path in SHOP_CATEGORIES:
-            btn = QPushButton(label, self)
+            btn = QPushButton(label, self._category_bar)
             btn.setCheckable(True)
             btn.setChecked(category_key == self._active_category)
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -202,9 +271,8 @@ class ShopWindow(QDialog):
                 btn.setIconSize(QSize(CATEGORY_ICON_SIZE, CATEGORY_ICON_SIZE))
             btn.clicked.connect(lambda _checked=False, key=category_key: self._select_category(key))
             self._category_buttons[category_key] = btn
-            category_bar.addWidget(btn)
-        category_bar.addStretch()
-        layout.addLayout(category_bar)
+            self._category_bar.add_button(btn)
+        layout.addWidget(self._category_bar)
 
         self._scroll_area = QScrollArea(self)
         self._scroll_area.setWidgetResizable(True)
