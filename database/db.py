@@ -3,7 +3,7 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
-from .models import OwnedPokemon, Player, Pokemon
+from .models import InventoryItem, OwnedPokemon, Player, Pokemon
 
 ADDON_ROOT = Path(__file__).resolve().parents[1]
 ASSETS_DIR = ADDON_ROOT / "assets"
@@ -71,6 +71,14 @@ def init_db() -> None:
                 evolves_to_id INTEGER REFERENCES pokemon(id),
                 evolution_level INTEGER,
                 obtained_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+
+            CREATE TABLE IF NOT EXISTS inventory (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                item_name TEXT NOT NULL UNIQUE,
+                quantity INTEGER NOT NULL DEFAULT 0,
+                category TEXT NOT NULL DEFAULT '',
+                asset_path TEXT NOT NULL DEFAULT ''
             );
             """
         )
@@ -196,3 +204,87 @@ def add_owned_pokemon(
             (int(pokemon_row["id"]), evolves_to_id, evolution_level),
         )
         return cursor.rowcount > 0
+
+
+def get_inventory() -> list[InventoryItem]:
+    with _connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT id, item_name, quantity, category, asset_path
+            FROM inventory
+            WHERE quantity > 0
+            ORDER BY category, item_name
+            """
+        ).fetchall()
+        return [InventoryItem.from_row(row) for row in rows]
+
+
+def get_inventory_item(item_name: str) -> InventoryItem | None:
+    with _connect() as conn:
+        row = conn.execute(
+            """
+            SELECT id, item_name, quantity, category, asset_path
+            FROM inventory
+            WHERE item_name = ?
+            """,
+            (item_name,),
+        ).fetchone()
+        return InventoryItem.from_row(row) if row is not None else None
+
+
+def add_inventory_item(
+    item_name: str,
+    quantity: int = 1,
+    category: str = "",
+    asset_path: str = "",
+) -> int:
+    if quantity <= 0:
+        item = get_inventory_item(item_name)
+        return item.quantity if item is not None else 0
+
+    with _connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO inventory (item_name, quantity, category, asset_path)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT(item_name) DO UPDATE SET
+                quantity = quantity + excluded.quantity,
+                category = CASE
+                    WHEN excluded.category != '' THEN excluded.category
+                    ELSE inventory.category
+                END,
+                asset_path = CASE
+                    WHEN excluded.asset_path != '' THEN excluded.asset_path
+                    ELSE inventory.asset_path
+                END
+            """,
+            (item_name, quantity, category, asset_path),
+        )
+        row = conn.execute(
+            "SELECT quantity FROM inventory WHERE item_name = ?",
+            (item_name,),
+        ).fetchone()
+        return int(row["quantity"]) if row is not None else 0
+
+
+def remove_inventory_item(item_name: str, quantity: int = 1) -> bool:
+    if quantity <= 0:
+        return True
+
+    with _connect() as conn:
+        row = conn.execute(
+            "SELECT quantity FROM inventory WHERE item_name = ?",
+            (item_name,),
+        ).fetchone()
+        if row is None or int(row["quantity"]) < quantity:
+            return False
+
+        new_qty = int(row["quantity"]) - quantity
+        if new_qty == 0:
+            conn.execute("DELETE FROM inventory WHERE item_name = ?", (item_name,))
+        else:
+            conn.execute(
+                "UPDATE inventory SET quantity = ? WHERE item_name = ?",
+                (new_qty, item_name),
+            )
+        return True

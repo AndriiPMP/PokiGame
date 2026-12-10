@@ -23,6 +23,7 @@ except ImportError:
     from database import add_coins as db_add_coins
     from database import get_player, init_db
     from database import set_coins as db_set_coins
+from ..bag_window import BagWindow
 from ..pokemon_list_window import PokemonListWindow
 from ..shop_window import ShopWindow
 
@@ -37,6 +38,7 @@ class PokeDonsWindow(QMainWindow):
         self.resize(420, 500)
         self._pokemon_list_window: PokemonListWindow | None = None
         self._shop_window: ShopWindow | None = None
+        self._bag_window: BagWindow | None = None
         init_db()
         self._player = get_player()
 
@@ -83,6 +85,23 @@ class PokeDonsWindow(QMainWindow):
             open_shop_btn.setIconSize(QSize(32, 32))
         open_shop_btn.clicked.connect(self.open_shop)
         top_bar.addWidget(open_shop_btn)
+
+        open_bag_btn = QPushButton(central)
+        open_bag_btn.setToolTip("Рюкзак")
+        open_bag_btn.setFixedSize(44, 44)
+        open_bag_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        bag_path = ASSETS_DIR / "ui" / "bag.png"
+        if bag_path.exists():
+            bag_pixmap = QPixmap(str(bag_path)).scaled(
+                32,
+                32,
+                Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.FastTransformation,
+            )
+            open_bag_btn.setIcon(QIcon(bag_pixmap))
+            open_bag_btn.setIconSize(QSize(32, 32))
+        open_bag_btn.clicked.connect(self.open_bag)
+        top_bar.addWidget(open_bag_btn)
 
         top_bar.addStretch()
 
@@ -165,3 +184,12 @@ class PokeDonsWindow(QMainWindow):
         self._shop_window.show()
         self._shop_window.raise_()
         self._shop_window.activateWindow()
+
+    def open_bag(self) -> None:
+        if self._bag_window is None:
+            self._bag_window = BagWindow(self)
+        else:
+            self._bag_window.refresh()
+        self._bag_window.show()
+        self._bag_window.raise_()
+        self._bag_window.activateWindow()
