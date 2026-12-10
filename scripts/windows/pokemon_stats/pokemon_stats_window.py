@@ -4,6 +4,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from aqt.qt import (
+    QComboBox,
     QDialog,
     QFrame,
     QHBoxLayout,
@@ -17,16 +18,74 @@ from aqt.qt import (
 )
 
 try:
-    from ....database import OwnedPokemon, get_player, set_active_pokemon
+    from ....database import (
+        OwnedPokemon,
+        OwnedPokemonAbility,
+        get_owned_pokemon_abilities,
+        get_player,
+        get_pokemon_by_name,
+        set_active_pokemon,
+    )
     from ...code import xp_progress_ratio, xp_required_for_next_level
 except ImportError:
-    from database import OwnedPokemon, get_player, set_active_pokemon
+    from database import (
+        OwnedPokemon,
+        OwnedPokemonAbility,
+        get_owned_pokemon_abilities,
+        get_player,
+        get_pokemon_by_name,
+        set_active_pokemon,
+    )
     from scripts.code import xp_progress_ratio, xp_required_for_next_level
 
 ADDON_ROOT = Path(__file__).resolve().parents[3]
 ASSETS_DIR = ADDON_ROOT / "assets"
 SPRITE_SIZE = 192
 MAX_FRIENDSHIP_LEVEL = 25
+MAX_EQUIPPED_SKILLS = 4
+MAX_SKILL_LEVEL = 10
+
+ELEMENT_COLORS: dict[str, tuple[str, str]] = {
+    "Normal": ("#AAAA99", "#888877"),
+    "Fire": ("#FF4422", "#CC3311"),
+    "Water": ("#3399FF", "#2277CC"),
+    "Electric": ("#FFCC33", "#CC9911"),
+    "Grass": ("#77CC55", "#55AA33"),
+    "Ice": ("#66CCFF", "#44AADD"),
+    "Fighting": ("#BB5544", "#993322"),
+    "Poison": ("#AA5599", "#883377"),
+    "Ground": ("#DDBB55", "#BB9933"),
+    "Flying": ("#8899FF", "#6677DD"),
+    "Psychic": ("#FF5599", "#DD3377"),
+    "Bug": ("#AABB22", "#889911"),
+    "Rock": ("#BBAA66", "#998844"),
+    "Ghost": ("#6666BB", "#444499"),
+    "Dragon": ("#7766EE", "#5544CC"),
+    "Dark": ("#775544", "#553322"),
+    "Steel": ("#AAAABB", "#888899"),
+    "Fairy": ("#EE99EE", "#CC77CC"),
+}
+
+
+def _make_type_badge(element_name: str, parent: QWidget) -> QLabel:
+    bg, border = ELEMENT_COLORS.get(element_name, ("#888888", "#666666"))
+    badge = QLabel(element_name.upper(), parent)
+    badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    badge.setMinimumWidth(68)
+    badge.setStyleSheet(
+        f"""
+        QLabel {{
+            background-color: {bg};
+            border: 1px solid {border};
+            border-radius: 5px;
+            color: #ffffff;
+            font-size: 11px;
+            font-weight: bold;
+            padding: 3px 10px;
+        }}
+        """
+    )
+    return badge
 
 
 def _make_stat_bar(chunk_color: str, parent: QWidget) -> QProgressBar:
@@ -63,7 +122,11 @@ class PokemonStatsWindow(QDialog):
         self._pokemon = pokemon
         self._on_select_active = on_select_active
         self.setWindowTitle(f"PokeDons — {pokemon.name}")
-        self.resize(560, 420)
+        self.resize(580, 560)
+
+        self._ability_stats: dict[str, OwnedPokemonAbility] = {}
+        self._selected_skills: list[str] = []
+        self._skill_rows: list[tuple[QLabel, QLabel, QProgressBar]] = []
 
         self._setup_ui()
 
@@ -130,6 +193,23 @@ class PokemonStatsWindow(QDialog):
         name_row.addStretch()
         info_col.addLayout(name_row)
 
+        # Тип (стихия) покемона из каталога
+        catalog_pokemon = get_pokemon_by_name(self._pokemon.name)
+        raw_elements = catalog_pokemon.element if catalog_pokemon is not None else ""
+        elements = [part.strip() for part in raw_elements.split(",") if part.strip()]
+
+        type_row = QHBoxLayout()
+        type_row.setSpacing(6)
+        type_label = QLabel("Тип:", self)
+        type_label.setStyleSheet("font-size: 13px; font-weight: bold;")
+        type_row.addWidget(type_label)
+
+        for element in elements:
+            type_row.addWidget(_make_type_badge(element, self))
+
+        type_row.addStretch()
+        info_col.addLayout(type_row)
+
         # Полоска здоровья (красная)
         hp_row = QHBoxLayout()
         hp_row.setSpacing(8)
@@ -185,6 +265,64 @@ class PokemonStatsWindow(QDialog):
         top_row.addLayout(info_col, stretch=1)
         root_layout.addLayout(top_row)
 
+        # Блок скилов на всю ширину окна
+        skills_col = QVBoxLayout()
+        skills_col.setSpacing(8)
+
+        total_abilities = (
+            [a.strip() for a in catalog_pokemon.ability.split(",") if a.strip()]
+            if catalog_pokemon is not None
+            else []
+        )
+        owned_abilities = [a.strip() for a in self._pokemon.ability.split(",") if a.strip()]
+        self._ability_stats = {
+            ab.ability_name: ab for ab in get_owned_pokemon_abilities(self._pokemon.id)
+        }
+        self._selected_skills = owned_abilities[:MAX_EQUIPPED_SKILLS]
+
+        skills_header = QHBoxLayout()
+        skills_header.setSpacing(10)
+
+        self._skill_combo = QComboBox(self)
+        self._skill_combo.addItem("Выбрать скил")
+        for ab_name in owned_abilities:
+            self._skill_combo.addItem(ab_name)
+        self._skill_combo.currentIndexChanged.connect(self._on_skill_selected)
+        skills_header.addWidget(self._skill_combo, stretch=1)
+
+        opened_count = len(owned_abilities)
+        total_count = max(opened_count, len(total_abilities))
+        self._skills_count_label = QLabel(f"{opened_count} / {total_count}", self)
+        self._skills_count_label.setStyleSheet("font-size: 13px; font-weight: bold;")
+        self._skills_count_label.setToolTip(f"Открыто скилов: {opened_count} из {total_count}")
+        skills_header.addWidget(self._skills_count_label)
+        skills_col.addLayout(skills_header)
+
+        for _ in range(MAX_EQUIPPED_SKILLS):
+            skill_row = QHBoxLayout()
+            skill_row.setSpacing(10)
+
+            name_lbl = QLabel("• не выбрал", self)
+            name_lbl.setMinimumWidth(140)
+            name_lbl.setStyleSheet("font-size: 13px;")
+            skill_row.addWidget(name_lbl)
+
+            lvl_lbl = QLabel("—", self)
+            lvl_lbl.setFixedWidth(52)
+            lvl_lbl.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            lvl_lbl.setStyleSheet("font-size: 12px; font-weight: bold;")
+            skill_row.addWidget(lvl_lbl)
+
+            bar = _make_stat_bar("#38bdf8", self)
+            bar.setValue(0)
+            skill_row.addWidget(bar, stretch=1)
+
+            self._skill_rows.append((name_lbl, lvl_lbl, bar))
+            skills_col.addLayout(skill_row)
+
+        self._refresh_skill_rows()
+        root_layout.addLayout(skills_col)
+
         # Нижняя часть на всю ширину — описание / мини-история покемона
         desc_frame = QFrame(self)
         desc_frame.setObjectName("pokemonDescFrame")
@@ -214,6 +352,35 @@ class PokemonStatsWindow(QDialog):
         desc_layout.addStretch()
 
         root_layout.addWidget(desc_frame, stretch=1)
+
+    def _refresh_skill_rows(self) -> None:
+        for idx, (name_lbl, lvl_lbl, bar) in enumerate(self._skill_rows):
+            if idx < len(self._selected_skills):
+                ab_name = self._selected_skills[idx]
+                ab_data = self._ability_stats.get(ab_name)
+                level = ab_data.level if ab_data is not None else 1
+                xp = ab_data.xp if ab_data is not None else 0
+                name_lbl.setText(f"• {ab_name}")
+                lvl_lbl.setText(f"{level} / {MAX_SKILL_LEVEL}")
+                bar.setValue(min(100, max(0, round((level / MAX_SKILL_LEVEL) * 100))))
+                bar.setToolTip(f"{ab_name}: уровень {level} из {MAX_SKILL_LEVEL} (XP: {xp})")
+            else:
+                name_lbl.setText("• не выбрал")
+                lvl_lbl.setText("—")
+                bar.setValue(0)
+                bar.setToolTip("")
+
+    def _on_skill_selected(self, index: int) -> None:
+        if index <= 0:
+            return
+        ab_name = self._skill_combo.itemText(index)
+        if (
+            ab_name not in self._selected_skills
+            and len(self._selected_skills) < MAX_EQUIPPED_SKILLS
+        ):
+            self._selected_skills.append(ab_name)
+            self._refresh_skill_rows()
+        self._skill_combo.setCurrentIndex(0)
 
     def _on_rename_clicked(self) -> None:
         pass

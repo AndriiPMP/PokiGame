@@ -416,6 +416,7 @@ def init_db() -> None:
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 owned_pokemon_id INTEGER NOT NULL REFERENCES owned_pokemon(id) ON DELETE CASCADE,
                 ability_name TEXT NOT NULL DEFAULT 'hit',
+                element TEXT NOT NULL DEFAULT 'Normal',
                 xp INTEGER NOT NULL DEFAULT 0,
                 level INTEGER NOT NULL DEFAULT 1,
                 UNIQUE (owned_pokemon_id, ability_name)
@@ -475,6 +476,11 @@ def init_db() -> None:
             row["name"]
             for row in conn.execute("PRAGMA table_info(owned_pokemon_abilities)").fetchall()
         }
+        if "element" not in ability_cols:
+            conn.execute(
+                "ALTER TABLE owned_pokemon_abilities "
+                "ADD COLUMN element TEXT NOT NULL DEFAULT 'Normal'"
+            )
         if "xp" not in ability_cols:
             conn.execute(
                 "ALTER TABLE owned_pokemon_abilities ADD COLUMN xp INTEGER NOT NULL DEFAULT 0"
@@ -635,7 +641,7 @@ def get_owned_pokemon_abilities(owned_pokemon_id: int) -> list[OwnedPokemonAbili
     with _connect() as conn:
         rows = conn.execute(
             """
-            SELECT id, owned_pokemon_id, ability_name, xp, level
+            SELECT id, owned_pokemon_id, ability_name, element, xp, level
             FROM owned_pokemon_abilities
             WHERE owned_pokemon_id = ?
             ORDER BY id
