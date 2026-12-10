@@ -24,6 +24,7 @@ except ImportError:
     from database import get_player, init_db
     from database import set_coins as db_set_coins
 from ..pokemon_list_window import PokemonListWindow
+from ..shop_window import ShopWindow
 
 ADDON_ROOT = Path(__file__).resolve().parents[3]
 ASSETS_DIR = ADDON_ROOT / "assets"
@@ -35,6 +36,7 @@ class PokeDonsWindow(QMainWindow):
         self.setWindowTitle("PokeDons")
         self.resize(420, 500)
         self._pokemon_list_window: PokemonListWindow | None = None
+        self._shop_window: ShopWindow | None = None
         init_db()
         self._player = get_player()
 
@@ -64,6 +66,24 @@ class PokeDonsWindow(QMainWindow):
             open_list_btn.setIconSize(QSize(32, 32))
         open_list_btn.clicked.connect(self.open_pokemon_list)
         top_bar.addWidget(open_list_btn)
+
+        open_shop_btn = QPushButton(central)
+        open_shop_btn.setToolTip("Магазин")
+        open_shop_btn.setFixedSize(44, 44)
+        open_shop_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        shop_path = ASSETS_DIR / "ui" / "shop.png"
+        if shop_path.exists():
+            shop_pixmap = QPixmap(str(shop_path)).scaled(
+                32,
+                32,
+                Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.FastTransformation,
+            )
+            open_shop_btn.setIcon(QIcon(shop_pixmap))
+            open_shop_btn.setIconSize(QSize(32, 32))
+        open_shop_btn.clicked.connect(self.open_shop)
+        top_bar.addWidget(open_shop_btn)
+
         top_bar.addStretch()
 
         self._coins_label = QLabel(str(self._player.coins), central)
@@ -138,3 +158,10 @@ class PokeDonsWindow(QMainWindow):
         self._pokemon_list_window.show()
         self._pokemon_list_window.raise_()
         self._pokemon_list_window.activateWindow()
+
+    def open_shop(self) -> None:
+        if self._shop_window is None:
+            self._shop_window = ShopWindow(self)
+        self._shop_window.show()
+        self._shop_window.raise_()
+        self._shop_window.activateWindow()
