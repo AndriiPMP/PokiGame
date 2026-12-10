@@ -10,6 +10,70 @@ ASSETS_DIR = ADDON_ROOT / "assets"
 USER_FILES_DIR = ADDON_ROOT / "user_files"
 DB_PATH = USER_FILES_DIR / "pokedons.db"
 
+POKEBALL_PRICES: dict[str, int] = {
+    "Poke Ball": 10,
+    "Premier Ball": 15,
+    "Heal Ball": 20,
+    "Nest Ball": 25,
+    "Great Ball": 35,
+    "Dive Ball": 45,
+    "Lure Ball": 45,
+    "Net Ball": 45,
+    "Safari Ball": 50,
+    "Sport Ball": 50,
+    "Friend Ball": 55,
+    "Luxury Ball": 60,
+    "Repeat Ball": 60,
+    "Fast Ball": 65,
+    "Heavy Ball": 65,
+    "Level Ball": 70,
+    "Love Ball": 70,
+    "Moon Ball": 75,
+    "Dusk Ball": 80,
+    "Timer Ball": 80,
+    "Ultra Ball": 90,
+    "Quick Ball": 100,
+    "Dream Ball": 120,
+    "Park Ball": 130,
+    "Beast Ball": 150,
+    "Cherish Ball": 180,
+    "Master Ball": 300,
+}
+
+POKEBALL_DESCRIPTIONS: dict[str, str] = {
+    "Beast Ball": "Особый покебол для поимки Ультра-Чудовищ; на обычных покемонов действует слабо.",
+    "Cherish Ball": "Редкий праздничный покебол, созданный в честь особых событий.",
+    "Dive Ball": "Повышает шанс поимки покемонов, обитающих под водой.",
+    "Dream Ball": "Отлично подходит для поимки спящих покемонов.",
+    "Dusk Ball": "Особенно эффективен в темноте, пещерах и в ночное время.",
+    "Fast Ball": "Увеличивает шанс поимки очень быстрых покемонов.",
+    "Friend Ball": "Делает пойманного покемона более дружелюбным с самого начала.",
+    "Great Ball": "Улучшенный покебол с более высоким шансом поимки, чем у обычного Poké Ball.",
+    "Heal Ball": (
+        "Полностью восстанавливает здоровье и снимает статусные эффекты пойманного покемона."
+    ),
+    "Heavy Ball": "Чем тяжелее покемон, тем выше шанс его поймать.",
+    "Level Ball": "Эффективнее, если уровень твоего покемона значительно выше, чем у дикого.",
+    "Love Ball": "Повышает шанс поимки покемона противоположного пола того же вида.",
+    "Lure Ball": "Специальный покебол для покемонов, пойманных на удочку.",
+    "Luxury Ball": "Уютный покебол, ускоряющий рост дружбы с пойманным покемоном.",
+    "Master Ball": (
+        "Легендарный покебол, который ловит любого дикого покемона со 100% вероятностью."
+    ),
+    "Moon Ball": "Эффективнее против покемонов, эволюционирующих с помощью Лунного камня.",
+    "Nest Ball": "Чем ниже уровень дикого покемона, тем выше шанс его поймать.",
+    "Net Ball": "Повышает шанс поимки покемонов Водного и Насекомого типов.",
+    "Park Ball": "Специальный покебол для ловли покемонов в Парке.",
+    "Poke Ball": "Классический базовый покебол для поимки диких покемонов.",
+    "Premier Ball": "Редкий коллекционный покебол с характеристиками обычного Poké Ball.",
+    "Quick Ball": "Максимально эффективен, если бросить его на самом первом ходу боя.",
+    "Repeat Ball": "Увеличивает шанс поимки покемонов тех видов, которые уже есть в коллекции.",
+    "Safari Ball": "Специальный покебол, используемый в Сафари-зоне.",
+    "Sport Ball": "Специальный покебол для соревнований по ловле покемонов-насекомых.",
+    "Timer Ball": "Становится всё эффективнее с каждым прошедшим ходом боя.",
+    "Ultra Ball": "Мощный покебол с очень высоким шансом поимки — лучше, чем Great Ball.",
+}
+
 
 def _connect() -> sqlite3.Connection:
     USER_FILES_DIR.mkdir(parents=True, exist_ok=True)
@@ -43,13 +107,37 @@ def _seed_shop_items(conn: sqlite3.Connection) -> None:
         return
 
     sprites = sorted(pokeballs_dir.glob("*.png"), key=lambda path: path.stem)
-    rows = [(path.stem, f"pokeballs/{path.name}") for path in sprites]
+    rows = [
+        (
+            path.stem,
+            f"pokeballs/{path.name}",
+            POKEBALL_PRICES.get(path.stem),
+            POKEBALL_DESCRIPTIONS.get(path.stem, ""),
+        )
+        for path in sprites
+    ]
     conn.executemany(
         """
-        INSERT OR IGNORE INTO shop_items (name, asset_path, price)
-        VALUES (?, ?, NULL)
+        INSERT OR IGNORE INTO shop_items (name, asset_path, price, description)
+        VALUES (?, ?, ?, ?)
         """,
         rows,
+    )
+    conn.executemany(
+        """
+        UPDATE shop_items
+        SET price = ?
+        WHERE name = ?
+        """,
+        [(price, name) for name, _, price, _ in rows if price is not None],
+    )
+    conn.executemany(
+        """
+        UPDATE shop_items
+        SET description = ?
+        WHERE name = ? AND description = ''
+        """,
+        [(desc, name) for name, _, _, desc in rows if desc],
     )
 
 
@@ -101,10 +189,17 @@ def init_db() -> None:
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 name TEXT NOT NULL UNIQUE,
                 asset_path TEXT NOT NULL,
-                price INTEGER
+                price INTEGER,
+                description TEXT NOT NULL DEFAULT ''
             );
             """
         )
+
+        shop_cols = {
+            row["name"] for row in conn.execute("PRAGMA table_info(shop_items)").fetchall()
+        }
+        if "description" not in shop_cols:
+            conn.execute("ALTER TABLE shop_items ADD COLUMN description TEXT NOT NULL DEFAULT ''")
 
         _seed_pokemon_catalog(conn)
         _seed_shop_items(conn)
@@ -318,9 +413,9 @@ def get_shop_items() -> list[ShopItem]:
     with _connect() as conn:
         rows = conn.execute(
             """
-            SELECT id, name, asset_path, price
+            SELECT id, name, asset_path, price, description
             FROM shop_items
-            ORDER BY name
+            ORDER BY COALESCE(price, 999999), name
             """
         ).fetchall()
         return [ShopItem.from_row(row) for row in rows]
@@ -330,7 +425,7 @@ def get_shop_item_by_name(name: str) -> ShopItem | None:
     with _connect() as conn:
         row = conn.execute(
             """
-            SELECT id, name, asset_path, price
+            SELECT id, name, asset_path, price, description
             FROM shop_items
             WHERE name = ?
             """,

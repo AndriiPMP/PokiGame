@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 
 from aqt.qt import (
@@ -8,6 +9,7 @@ from aqt.qt import (
     QGridLayout,
     QHBoxLayout,
     QLabel,
+    QMouseEvent,
     QPixmap,
     QPushButton,
     QScrollArea,
@@ -33,12 +35,27 @@ class ShopItemCard(QFrame):
         self,
         item: ShopItem,
         coin_pixmap: QPixmap,
+        on_select: Callable[[ShopItem], None],
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
         self._item = item
+        self._on_select = on_select
+        self.setObjectName("shopItemCard")
         self.setFrameShape(QFrame.Shape.StyledPanel)
         self.setFixedWidth(136)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setStyleSheet(
+            """
+            QFrame#shopItemCard {
+                border: 2px solid rgba(128, 128, 128, 0.25);
+                border-radius: 8px;
+            }
+            QFrame#shopItemCard:hover {
+                border: 2px solid #f5c518;
+            }
+            """
+        )
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 10, 8, 10)
@@ -86,6 +103,11 @@ class ShopItemCard(QFrame):
         buy_btn.clicked.connect(self._on_buy_clicked)
         layout.addWidget(buy_btn)
 
+    def mousePressEvent(self, event: QMouseEvent) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._on_select(self._item)
+        super().mousePressEvent(event)
+
     def _on_buy_clicked(self) -> None:
         pass
 
@@ -94,7 +116,7 @@ class ShopWindow(QDialog):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setWindowTitle("PokeDons — Магазин")
-        self.resize(620, 620)
+        self.resize(620, 680)
 
         init_db()
         self._coin_pixmap = self._load_coin_pixmap()
@@ -116,6 +138,7 @@ class ShopWindow(QDialog):
     def _setup_ui(self) -> None:
         layout = QVBoxLayout(self)
         layout.setContentsMargins(12, 12, 12, 12)
+        layout.setSpacing(10)
 
         scroll_area = QScrollArea(self)
         scroll_area.setWidgetResizable(True)
@@ -127,7 +150,56 @@ class ShopWindow(QDialog):
         self._grid_layout.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
 
         scroll_area.setWidget(self._grid_container)
-        layout.addWidget(scroll_area)
+        layout.addWidget(scroll_area, stretch=1)
+
+        self._desc_panel = QFrame(self)
+        self._desc_panel.setObjectName("shopDescPanel")
+        self._desc_panel.setStyleSheet(
+            """
+            QFrame#shopDescPanel {
+                border: 1px solid rgba(128, 128, 128, 0.35);
+                border-radius: 8px;
+            }
+            """
+        )
+        desc_layout = QHBoxLayout(self._desc_panel)
+        desc_layout.setContentsMargins(12, 10, 12, 10)
+        desc_layout.setSpacing(12)
+
+        self._desc_icon = QLabel(self._desc_panel)
+        self._desc_icon.setFixedSize(48, 48)
+        self._desc_icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        desc_layout.addWidget(self._desc_icon)
+
+        text_col = QVBoxLayout()
+        text_col.setSpacing(2)
+        self._desc_title = QLabel("Нажмите на покебол, чтобы увидеть описание", self)
+        self._desc_title.setStyleSheet("font-size: 14px; font-weight: bold;")
+        text_col.addWidget(self._desc_title)
+
+        self._desc_text = QLabel("", self)
+        self._desc_text.setWordWrap(True)
+        self._desc_text.setStyleSheet("font-size: 13px;")
+        text_col.addWidget(self._desc_text)
+
+        desc_layout.addLayout(text_col, stretch=1)
+        layout.addWidget(self._desc_panel)
+
+    def _show_item_description(self, item: ShopItem) -> None:
+        self._desc_title.setText(item.name)
+        self._desc_text.setText(item.description or "Описание отсутствует.")
+
+        sprite_path = ASSETS_DIR / item.asset_path
+        if sprite_path.exists():
+            pixmap = QPixmap(str(sprite_path)).scaled(
+                48,
+                48,
+                Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.FastTransformation,
+            )
+            self._desc_icon.setPixmap(pixmap)
+        else:
+            self._desc_icon.clear()
 
     def refresh(self) -> None:
         while self._grid_layout.count():
@@ -140,5 +212,10 @@ class ShopWindow(QDialog):
         for index, item in enumerate(items):
             row = index // GRID_COLUMNS
             col = index % GRID_COLUMNS
-            card = ShopItemCard(item, self._coin_pixmap, self._grid_container)
+            card = ShopItemCard(
+                item,
+                self._coin_pixmap,
+                self._show_item_description,
+                self._grid_container,
+            )
             self._grid_layout.addWidget(card, row, col)

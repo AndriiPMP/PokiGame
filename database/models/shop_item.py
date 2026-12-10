@@ -10,6 +10,7 @@ class ShopItem:
     name: str
     asset_path: str
     price: int | None = None
+    description: str = ""
 
     @classmethod
     def from_row(cls, row: sqlite3.Row) -> ShopItem:
@@ -18,4 +19,5 @@ class ShopItem:
             name=str(row["name"]),
             asset_path=str(row["asset_path"]),
             price=int(row["price"]) if row["price"] is not None else None,
+            description=str(row["description"]),
         )
