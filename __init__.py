@@ -3,7 +3,7 @@ from __future__ import annotations
 from aqt import gui_hooks, mw
 from aqt.qt import QAction
 
-from .scripts.window import PokeDonsWindow
+from .scripts.windows.main_window import PokeDonsWindow
 
 _window: PokeDonsWindow | None = None
 

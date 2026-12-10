@@ -2,9 +2,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from aqt.qt import QLabel, QMainWindow, QPixmap, Qt, QVBoxLayout, QWidget
+from aqt.qt import QLabel, QMainWindow, QPixmap, QPushButton, Qt, QVBoxLayout, QWidget
 
-ADDON_ROOT = Path(__file__).resolve().parents[2]
+from ..pokemon_list_window import PokemonListWindow
+
+ADDON_ROOT = Path(__file__).resolve().parents[3]
 ASSETS_DIR = ADDON_ROOT / "assets"
 
 
@@ -13,6 +15,7 @@ class PokeDonsWindow(QMainWindow):
         super().__init__(parent)
         self.setWindowTitle("PokeDons")
         self.resize(420, 500)
+        self._pokemon_list_window: PokemonListWindow | None = None
 
         self._setup_ui()
 
@@ -46,4 +49,15 @@ class PokeDonsWindow(QMainWindow):
         subtitle.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(subtitle)
 
+        open_list_btn = QPushButton("Список покемонов", central)
+        open_list_btn.clicked.connect(self.open_pokemon_list)
+        layout.addWidget(open_list_btn)
+
         self.setCentralWidget(central)
+
+    def open_pokemon_list(self) -> None:
+        if self._pokemon_list_window is None:
+            self._pokemon_list_window = PokemonListWindow(self)
+        self._pokemon_list_window.show()
+        self._pokemon_list_window.raise_()
+        self._pokemon_list_window.activateWindow()
