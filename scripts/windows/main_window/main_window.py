@@ -133,6 +133,8 @@ class PokeDonsWindow(QMainWindow):
     def open_pokemon_list(self) -> None:
         if self._pokemon_list_window is None:
             self._pokemon_list_window = PokemonListWindow(self)
+        else:
+            self._pokemon_list_window.refresh()
         self._pokemon_list_window.show()
         self._pokemon_list_window.raise_()
         self._pokemon_list_window.activateWindow()

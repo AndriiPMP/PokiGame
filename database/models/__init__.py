@@ -1,4 +1,5 @@
+from .owned_pokemon import OwnedPokemon
 from .player import Player
-from .pokemon import OwnedPokemon
+from .pokemon import Pokemon
 
-__all__ = ["OwnedPokemon", "Player"]
+__all__ = ["OwnedPokemon", "Player", "Pokemon"]

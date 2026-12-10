@@ -5,17 +5,17 @@ from dataclasses import dataclass
 
 
 @dataclass
-class OwnedPokemon:
+class Pokemon:
     id: int
     name: str
     generation: str
-    obtained_at: str
+    asset_path: str
 
     @classmethod
-    def from_row(cls, row: sqlite3.Row) -> OwnedPokemon:
+    def from_row(cls, row: sqlite3.Row) -> Pokemon:
         return cls(
             id=int(row["id"]),
             name=str(row["name"]),
             generation=str(row["generation"]),
-            obtained_at=str(row["obtained_at"]),
+            asset_path=str(row["asset_path"]),
         )
