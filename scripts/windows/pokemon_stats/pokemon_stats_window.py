@@ -31,8 +31,11 @@ try:
         set_active_pokemon,
     )
     from ...code import (
+        SKILL_MAX_LEVEL,
         calculate_max_pokemon_power,
         calculate_pokemon_power,
+        max_skill_level_for_pokemon,
+        skill_total_xp,
         xp_progress_ratio,
         xp_required_for_next_level,
     )
@@ -46,8 +49,11 @@ except ImportError:
         set_active_pokemon,
     )
     from scripts.code import (
+        SKILL_MAX_LEVEL,
         calculate_max_pokemon_power,
         calculate_pokemon_power,
+        max_skill_level_for_pokemon,
+        skill_total_xp,
         xp_progress_ratio,
         xp_required_for_next_level,
     )
@@ -57,7 +63,6 @@ ASSETS_DIR = ADDON_ROOT / "assets"
 SPRITE_SIZE = 192
 MAX_FRIENDSHIP_LEVEL = 25
 MAX_EQUIPPED_SKILLS = 4
-MAX_SKILL_LEVEL = 10
 
 ELEMENT_COLORS: dict[str, tuple[str, str]] = {
     "Normal": ("#AAAA99", "#888877"),
@@ -415,6 +420,7 @@ class PokemonStatsWindow(QDialog):
                 self._check_icon if ab_name in selected_set else QIcon(),
             )
 
+        max_skill_lvl = max_skill_level_for_pokemon(self._pokemon.level)
         for idx, (name_lbl, lvl_lbl, bar) in enumerate(self._skill_rows):
             ab_name = self._selected_skills[idx]
             if ab_name is not None:
@@ -422,21 +428,26 @@ class PokemonStatsWindow(QDialog):
                 level = ab_data.level if ab_data is not None else 1
                 xp = ab_data.xp if ab_data is not None else 0
                 name_lbl.setText(f"• {ab_name}")
-                lvl_lbl.setText(f"{level} / {MAX_SKILL_LEVEL}")
-                bar.setValue(min(100, max(0, round((level / MAX_SKILL_LEVEL) * 100))))
-                bar.setToolTip(f"{ab_name}: уровень {level} из {MAX_SKILL_LEVEL} (XP: {xp})")
+                lvl_lbl.setText(f"{level} / {max_skill_lvl}")
+                bar.setValue(min(100, max(0, round((level / max(1, max_skill_lvl)) * 100))))
+                bar.setToolTip(
+                    f"{ab_name}: уровень {level} из {max_skill_lvl} "
+                    f"(макс. {SKILL_MAX_LEVEL}, XP: {xp})"
+                )
             else:
                 name_lbl.setText("• не выбран")
                 lvl_lbl.setText("—")
                 bar.setValue(0)
                 bar.setToolTip("")
 
-        selected_levels = [
-            self._ability_stats[ab].level if ab in self._ability_stats else 1
+        selected_xps = [
+            skill_total_xp(self._ability_stats[ab].level, self._ability_stats[ab].xp)
+            if ab in self._ability_stats
+            else 0
             for ab in self._selected_skills
             if ab is not None
         ]
-        current_atk = calculate_pokemon_power(self._pokemon.max_hp, selected_levels)
+        current_atk = calculate_pokemon_power(self._pokemon.max_hp, selected_xps)
         self._atk_label.setText(f"ATK. {current_atk}/{self._max_atk}")
         atk_percent = round((current_atk / max(1, self._max_atk)) * 100)
         self._atk_bar.setValue(min(100, max(0, atk_percent)))

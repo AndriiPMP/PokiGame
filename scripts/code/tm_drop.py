@@ -11,7 +11,11 @@ try:
         get_owned_pokemon,
         get_owned_pokemon_abilities,
     )
-    from .skill_xp_progression import MAX_TM_XP_GAIN, MIN_TM_XP_GAIN, SKILL_MAX_LEVEL
+    from .skill_xp_progression import (
+        MAX_TM_XP_GAIN,
+        MIN_TM_XP_GAIN,
+        max_skill_level_for_pokemon,
+    )
 except ImportError:
     from database import (
         OwnedPokemon,
@@ -23,7 +27,7 @@ except ImportError:
     from scripts.code.skill_xp_progression import (
         MAX_TM_XP_GAIN,
         MIN_TM_XP_GAIN,
-        SKILL_MAX_LEVEL,
+        max_skill_level_for_pokemon,
     )
 
 
@@ -88,9 +92,10 @@ def roll_tm_skill_drop(
         if not pool:
             continue
 
+        max_skill_lvl = max_skill_level_for_pokemon(owned.level)
         existing_map = {ab.ability_name: ab for ab in get_owned_pokemon_abilities(owned.id)}
         available_pool = [
-            ab for ab in pool if ab not in existing_map or existing_map[ab].level < SKILL_MAX_LEVEL
+            ab for ab in pool if ab not in existing_map or existing_map[ab].level < max_skill_lvl
         ]
         if not available_pool:
             continue

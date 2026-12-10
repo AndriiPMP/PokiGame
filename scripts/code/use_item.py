@@ -120,7 +120,12 @@ def _use_tm(item: InventoryItem) -> list[OpenedPokemonEntry]:
         ]
 
     needed = skill_xp_required_for_next_level(existing.level)
-    result = apply_skill_xp(existing.level, existing.xp, drop.gained_xp)
+    result = apply_skill_xp(
+        existing.level,
+        existing.xp,
+        drop.gained_xp,
+        pokemon_level=drop.owned_pokemon.level,
+    )
     update_owned_pokemon_ability_progress(
         drop.owned_pokemon.id,
         drop.ability_name,

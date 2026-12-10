@@ -17,7 +17,7 @@ from .pokeball_drop import (
 from .power_calculation import (
     MAX_ACTIVE_SKILLS,
     SKILL_COUNT_BONUS,
-    SKILL_LEVEL_BONUS,
+    SKILL_XP_MAX_BONUS,
     PokemonPowerBreakdown,
     calculate_max_pokemon_power,
     calculate_pokemon_power,
@@ -33,12 +33,16 @@ from .review_rewards import (
 )
 from .shop_purchase import PurchaseResult, buy_shop_item
 from .skill_xp_progression import (
+    MAX_SKILL_TOTAL_XP,
     MAX_TM_XP_GAIN,
     MIN_TM_XP_GAIN,
+    SKILL_MAX_CAP_POKEMON_LEVEL,
     SKILL_MAX_LEVEL,
     SKILL_MIN_LEVEL,
     SkillLevelUpResult,
     apply_skill_xp,
+    max_skill_level_for_pokemon,
+    skill_total_xp,
     skill_xp_progress_ratio,
     skill_xp_required_for_next_level,
 )
@@ -56,6 +60,7 @@ from .xp_progression import (
 __all__ = [
     "MAX_ACTIVE_SKILLS",
     "MAX_LEVEL",
+    "MAX_SKILL_TOTAL_XP",
     "MAX_TM_XP_GAIN",
     "MIN_LEVEL",
     "MIN_TM_XP_GAIN",
@@ -64,9 +69,10 @@ __all__ = [
     "REWARD_KNOWN",
     "REWARD_NEW_LEARNED",
     "SKILL_COUNT_BONUS",
-    "SKILL_LEVEL_BONUS",
+    "SKILL_MAX_CAP_POKEMON_LEVEL",
     "SKILL_MAX_LEVEL",
     "SKILL_MIN_LEVEL",
+    "SKILL_XP_MAX_BONUS",
     "LevelUpResult",
     "PokeballDropRule",
     "PokemonDrop",
@@ -89,6 +95,7 @@ __all__ = [
     "get_tm_element",
     "is_pokeball",
     "is_tm",
+    "max_skill_level_for_pokemon",
     "register_review_rewards",
     "roll_chance",
     "roll_pokeball_drops",
@@ -97,6 +104,7 @@ __all__ = [
     "roll_weighted",
     "roll_xp",
     "scale_hp_on_level_up",
+    "skill_total_xp",
     "skill_xp_progress_ratio",
     "skill_xp_required_for_next_level",
     "use_bag_item",
