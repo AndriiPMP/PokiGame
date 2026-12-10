@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from aqt.qt import QDialog, QWidget
+from aqt.qt import QDialog, QMessageBox, QWidget
 
 try:
     from ...database import (
@@ -13,7 +13,7 @@ try:
         update_owned_pokemon_ability_progress,
         update_owned_pokemon_progress,
     )
-    from ..windows.get_pokemons import GetPokemonsWindow, OpenedPokemonEntry
+    from ..windows.get_pokemons import GetWindow, OpenedPokemonEntry
     from .pokeball_drop import roll_pokeball_drops
     from .skill_xp_progression import apply_skill_xp, skill_xp_required_for_next_level
     from .tm_drop import roll_tm_skill_drop
@@ -33,7 +33,7 @@ except ImportError:
     from scripts.code.skill_xp_progression import apply_skill_xp, skill_xp_required_for_next_level
     from scripts.code.tm_drop import roll_tm_skill_drop
     from scripts.code.xp_progression import apply_xp, xp_required_for_next_level
-    from scripts.windows.get_pokemons import GetPokemonsWindow, OpenedPokemonEntry
+    from scripts.windows.get_pokemons import GetWindow, OpenedPokemonEntry
 
 
 def is_pokeball(item: InventoryItem) -> bool:
@@ -148,7 +148,7 @@ def use_bag_item(
 ) -> QDialog | None:
     if is_pokeball(item):
         entries = _open_pokeball(item)
-        window = GetPokemonsWindow(
+        window = GetWindow(
             pokeball_name=item.item_name,
             entries=entries,
             parent=parent,
@@ -159,7 +159,15 @@ def use_bag_item(
         return window
     if is_tm(item):
         entries = _use_tm(item)
-        window = GetPokemonsWindow(
+        if not entries:
+            QMessageBox.information(
+                parent,
+                item.item_name,
+                "Нет доступных навыков",
+                QMessageBox.StandardButton.Ok,
+            )
+            return None
+        window = GetWindow(
             pokeball_name=item.item_name,
             entries=entries,
             parent=parent,

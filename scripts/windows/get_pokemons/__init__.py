@@ -1,3 +1,3 @@
-from .get_pokemons_window import GetPokemonsWindow, OpenedPokemonEntry
+from .get_window import GetWindow, OpenedPokemonEntry
 
-__all__ = ["GetPokemonsWindow", "OpenedPokemonEntry"]
+__all__ = ["GetWindow", "OpenedPokemonEntry"]

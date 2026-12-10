@@ -117,7 +117,7 @@ class DroppedPokemonCard(QFrame):
         layout.addWidget(name_label)
 
 
-class GetPokemonsWindow(QDialog):
+class GetWindow(QDialog):
     def __init__(
         self,
         pokeball_name: str = "",

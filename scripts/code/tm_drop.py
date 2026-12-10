@@ -4,11 +4,27 @@ import random
 from dataclasses import dataclass
 
 try:
-    from ...database import OwnedPokemon, Pokemon, get_all_pokemon, get_owned_pokemon
-    from .skill_xp_progression import MAX_TM_XP_GAIN, MIN_TM_XP_GAIN
+    from ...database import (
+        OwnedPokemon,
+        Pokemon,
+        get_all_pokemon,
+        get_owned_pokemon,
+        get_owned_pokemon_abilities,
+    )
+    from .skill_xp_progression import MAX_TM_XP_GAIN, MIN_TM_XP_GAIN, SKILL_MAX_LEVEL
 except ImportError:
-    from database import OwnedPokemon, Pokemon, get_all_pokemon, get_owned_pokemon
-    from scripts.code.skill_xp_progression import MAX_TM_XP_GAIN, MIN_TM_XP_GAIN
+    from database import (
+        OwnedPokemon,
+        Pokemon,
+        get_all_pokemon,
+        get_owned_pokemon,
+        get_owned_pokemon_abilities,
+    )
+    from scripts.code.skill_xp_progression import (
+        MAX_TM_XP_GAIN,
+        MIN_TM_XP_GAIN,
+        SKILL_MAX_LEVEL,
+    )
 
 
 @dataclass
@@ -57,25 +73,30 @@ def roll_tm_skill_drop(
     catalog_by_name = {p.name: p for p in get_all_pokemon()}
     tm_element = get_tm_element(tm_name)
 
-    matching_pairs: list[tuple[OwnedPokemon, Pokemon, list[str]]] = []
-    all_pairs: list[tuple[OwnedPokemon, Pokemon, list[str]]] = []
+    candidates: list[tuple[OwnedPokemon, Pokemon, list[str]]] = []
 
     for owned in owned_list:
         catalog_poke = catalog_by_name.get(owned.name)
         if catalog_poke is None:
             continue
+        if tm_element not in _pokemon_elements(catalog_poke):
+            continue
+
         abilities = _pokemon_abilities(catalog_poke)
         non_base = [ab for ab in abilities if ab.lower() != "hit"]
         pool = non_base if non_base else abilities
         if not pool:
             continue
 
-        pair = (owned, catalog_poke, pool)
-        all_pairs.append(pair)
-        if tm_element in _pokemon_elements(catalog_poke):
-            matching_pairs.append(pair)
+        existing_map = {ab.ability_name: ab for ab in get_owned_pokemon_abilities(owned.id)}
+        available_pool = [
+            ab for ab in pool if ab not in existing_map or existing_map[ab].level < SKILL_MAX_LEVEL
+        ]
+        if not available_pool:
+            continue
 
-    candidates = matching_pairs if matching_pairs else all_pairs
+        candidates.append((owned, catalog_poke, available_pool))
+
     if not candidates:
         return None
 
