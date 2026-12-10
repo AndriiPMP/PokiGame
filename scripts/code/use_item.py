@@ -6,28 +6,42 @@ try:
     from ...database import (
         InventoryItem,
         add_owned_pokemon,
+        add_owned_pokemon_ability,
+        get_owned_pokemon_abilities,
         get_owned_pokemon_by_name,
         remove_inventory_item,
+        update_owned_pokemon_ability_progress,
         update_owned_pokemon_progress,
     )
     from ..windows.get_pokemons import GetPokemonsWindow, OpenedPokemonEntry
     from .pokeball_drop import roll_pokeball_drops
+    from .skill_xp_progression import apply_skill_xp, skill_xp_required_for_next_level
+    from .tm_drop import roll_tm_skill_drop
     from .xp_progression import apply_xp, xp_required_for_next_level
 except ImportError:
     from database import (
         InventoryItem,
         add_owned_pokemon,
+        add_owned_pokemon_ability,
+        get_owned_pokemon_abilities,
         get_owned_pokemon_by_name,
         remove_inventory_item,
+        update_owned_pokemon_ability_progress,
         update_owned_pokemon_progress,
     )
     from scripts.code.pokeball_drop import roll_pokeball_drops
+    from scripts.code.skill_xp_progression import apply_skill_xp, skill_xp_required_for_next_level
+    from scripts.code.tm_drop import roll_tm_skill_drop
     from scripts.code.xp_progression import apply_xp, xp_required_for_next_level
     from scripts.windows.get_pokemons import GetPokemonsWindow, OpenedPokemonEntry
 
 
 def is_pokeball(item: InventoryItem) -> bool:
     return item.category == "pokeballs" or item.asset_path.startswith("pokeballs/")
+
+
+def is_tm(item: InventoryItem) -> bool:
+    return item.category == "tms" or item.asset_path.startswith("tms/")
 
 
 def _open_pokeball(item: InventoryItem) -> list[OpenedPokemonEntry]:
@@ -74,12 +88,77 @@ def _open_pokeball(item: InventoryItem) -> list[OpenedPokemonEntry]:
     return entries
 
 
+def _use_tm(item: InventoryItem) -> list[OpenedPokemonEntry]:
+    drop = roll_tm_skill_drop(item.item_name)
+    if drop is None:
+        return []
+
+    if not remove_inventory_item(item.item_name, 1):
+        return []
+
+    existing_abilities = {
+        ab.ability_name: ab for ab in get_owned_pokemon_abilities(drop.owned_pokemon.id)
+    }
+    existing = existing_abilities.get(drop.ability_name)
+
+    if existing is None:
+        add_owned_pokemon_ability(
+            drop.owned_pokemon.id,
+            drop.ability_name,
+            element=drop.element,
+        )
+        return [
+            OpenedPokemonEntry(
+                pokemon=drop.pokemon,
+                is_new=True,
+                gained_xp=0,
+                xp_percent=0,
+                new_level=1,
+                subtitle=drop.ability_name,
+                badge_text="NEW",
+            )
+        ]
+
+    needed = skill_xp_required_for_next_level(existing.level)
+    result = apply_skill_xp(existing.level, existing.xp, drop.gained_xp)
+    update_owned_pokemon_ability_progress(
+        drop.owned_pokemon.id,
+        drop.ability_name,
+        result.new_level,
+        result.xp,
+    )
+    xp_percent = max(1, round((drop.gained_xp / needed) * 100)) if needed > 0 else 0
+    badge_text = f"+{drop.gained_xp} XP" if needed > 0 else f"Lv. {result.new_level} MAX"
+    return [
+        OpenedPokemonEntry(
+            pokemon=drop.pokemon,
+            is_new=False,
+            gained_xp=drop.gained_xp,
+            xp_percent=xp_percent,
+            new_level=result.new_level,
+            subtitle=drop.ability_name,
+            badge_text=badge_text,
+        )
+    ]
+
+
 def use_bag_item(
     item: InventoryItem,
     parent: QWidget | None = None,
 ) -> QDialog | None:
     if is_pokeball(item):
         entries = _open_pokeball(item)
+        window = GetPokemonsWindow(
+            pokeball_name=item.item_name,
+            entries=entries,
+            parent=parent,
+        )
+        window.show()
+        window.raise_()
+        window.activateWindow()
+        return window
+    if is_tm(item):
+        entries = _use_tm(item)
         window = GetPokemonsWindow(
             pokeball_name=item.item_name,
             entries=entries,

@@ -33,6 +33,8 @@ class OpenedPokemonEntry:
     gained_xp: int = 0
     xp_percent: int = 0
     new_level: int = 1
+    subtitle: str = ""
+    badge_text: str = ""
 
 
 class DroppedPokemonCard(QFrame):
@@ -72,7 +74,14 @@ class DroppedPokemonCard(QFrame):
         layout.setSpacing(6)
         layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
-        if entry.is_new:
+        if entry.badge_text:
+            badge_text = entry.badge_text
+            badge_style = (
+                "font-size: 13px; font-weight: bold; color: #22c55e;"
+                if entry.is_new
+                else "font-size: 13px; font-weight: bold; color: #f5c518;"
+            )
+        elif entry.is_new:
             badge_text = "NEW"
             badge_style = "font-size: 13px; font-weight: bold; color: #22c55e;"
         elif entry.xp_percent > 0:
@@ -100,7 +109,8 @@ class DroppedPokemonCard(QFrame):
             sprite_label.setPixmap(pixmap)
         layout.addWidget(sprite_label)
 
-        name_label = QLabel(entry.pokemon.name, self)
+        bottom_text = entry.subtitle or entry.pokemon.name
+        name_label = QLabel(bottom_text, self)
         name_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         name_label.setWordWrap(True)
         name_label.setStyleSheet("font-size: 13px; font-weight: bold;")

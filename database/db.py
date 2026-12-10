@@ -651,6 +651,53 @@ def get_owned_pokemon_abilities(owned_pokemon_id: int) -> list[OwnedPokemonAbili
         return [OwnedPokemonAbility.from_row(row) for row in rows]
 
 
+def add_owned_pokemon_ability(
+    owned_pokemon_id: int,
+    ability_name: str,
+    element: str = "Normal",
+) -> bool:
+    with _connect() as conn:
+        cursor = conn.execute(
+            """
+            INSERT OR IGNORE INTO owned_pokemon_abilities (
+                owned_pokemon_id, ability_name, element, xp, level
+            )
+            VALUES (?, ?, ?, 0, 1)
+            """,
+            (owned_pokemon_id, ability_name, element),
+        )
+        row = conn.execute(
+            "SELECT ability FROM owned_pokemon WHERE id = ?",
+            (owned_pokemon_id,),
+        ).fetchone()
+        if row is not None:
+            current = [part.strip() for part in str(row["ability"]).split(",") if part.strip()]
+            if ability_name not in current:
+                current.append(ability_name)
+                conn.execute(
+                    "UPDATE owned_pokemon SET ability = ? WHERE id = ?",
+                    (", ".join(current), owned_pokemon_id),
+                )
+        return cursor.rowcount > 0
+
+
+def update_owned_pokemon_ability_progress(
+    owned_pokemon_id: int,
+    ability_name: str,
+    level: int,
+    xp: int,
+) -> None:
+    with _connect() as conn:
+        conn.execute(
+            """
+            UPDATE owned_pokemon_abilities
+            SET level = ?, xp = ?
+            WHERE owned_pokemon_id = ? AND ability_name = ?
+            """,
+            (level, xp, owned_pokemon_id, ability_name),
+        )
+
+
 def update_owned_pokemon_progress(pokemon_id: int, level: int, xp: int) -> None:
     with _connect() as conn:
         conn.execute(
