@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 
 from aqt.qt import (
@@ -16,10 +17,10 @@ from aqt.qt import (
 )
 
 try:
-    from ....database import OwnedPokemon
+    from ....database import OwnedPokemon, get_player, set_active_pokemon
     from ...code import xp_progress_ratio, xp_required_for_next_level
 except ImportError:
-    from database import OwnedPokemon
+    from database import OwnedPokemon, get_player, set_active_pokemon
     from scripts.code import xp_progress_ratio, xp_required_for_next_level
 
 ADDON_ROOT = Path(__file__).resolve().parents[3]
@@ -56,9 +57,11 @@ class PokemonStatsWindow(QDialog):
         self,
         pokemon: OwnedPokemon,
         parent: QWidget | None = None,
+        on_select_active: Callable[[OwnedPokemon], None] | None = None,
     ) -> None:
         super().__init__(parent)
         self._pokemon = pokemon
+        self._on_select_active = on_select_active
         self.setWindowTitle(f"PokeDons — {pokemon.name}")
         self.resize(560, 420)
 
@@ -116,6 +119,14 @@ class PokemonStatsWindow(QDialog):
         rename_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         rename_btn.clicked.connect(self._on_rename_clicked)
         name_row.addWidget(rename_btn)
+
+        is_active = get_player().active_pokemon == self._pokemon.name
+        self._select_btn = QPushButton("Выбран" if is_active else "Выбрать", self)
+        self._select_btn.setEnabled(not is_active)
+        self._select_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._select_btn.clicked.connect(self._on_select_clicked)
+        name_row.addWidget(self._select_btn)
+
         name_row.addStretch()
         info_col.addLayout(name_row)
 
@@ -206,3 +217,10 @@ class PokemonStatsWindow(QDialog):
 
     def _on_rename_clicked(self) -> None:
         pass
+
+    def _on_select_clicked(self) -> None:
+        set_active_pokemon(self._pokemon.name)
+        self._select_btn.setText("Выбран")
+        self._select_btn.setEnabled(False)
+        if self._on_select_active is not None:
+            self._on_select_active(self._pokemon)

@@ -123,10 +123,15 @@ class OwnedPokemonCard(QFrame):
 
 
 class PokemonListWindow(QDialog):
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(
+        self,
+        parent: QWidget | None = None,
+        on_active_pokemon_changed: Callable[[], None] | None = None,
+    ) -> None:
         super().__init__(parent)
         self.setWindowTitle("PokeDons — Мои покемоны")
         self.resize(630, 620)
+        self._on_active_pokemon_changed = on_active_pokemon_changed
         self._stats_window: PokemonStatsWindow | None = None
 
         init_db()
@@ -168,8 +173,16 @@ class PokemonListWindow(QDialog):
         self._scroll_area.setWidget(self._grid_container)
         layout.addWidget(self._scroll_area, stretch=1)
 
+    def _handle_active_selected(self, _pokemon: OwnedPokemon) -> None:
+        if self._on_active_pokemon_changed is not None:
+            self._on_active_pokemon_changed()
+
     def _open_pokemon_stats(self, pokemon: OwnedPokemon) -> None:
-        self._stats_window = PokemonStatsWindow(pokemon, parent=self)
+        self._stats_window = PokemonStatsWindow(
+            pokemon,
+            parent=self,
+            on_select_active=self._handle_active_selected,
+        )
         self._stats_window.show()
         self._stats_window.raise_()
         self._stats_window.activateWindow()

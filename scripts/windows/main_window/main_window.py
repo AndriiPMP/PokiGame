@@ -17,11 +17,11 @@ from aqt.qt import (
 
 try:
     from ....database import add_coins as db_add_coins
-    from ....database import get_player, init_db
+    from ....database import get_player, get_pokemon_by_name, init_db
     from ....database import set_coins as db_set_coins
 except ImportError:
     from database import add_coins as db_add_coins
-    from database import get_player, init_db
+    from database import get_player, get_pokemon_by_name, init_db
     from database import set_coins as db_set_coins
 from ..bag_window import BagWindow
 from ..pokemon_list_window import PokemonListWindow
@@ -132,20 +132,10 @@ class PokeDonsWindow(QMainWindow):
         title.setStyleSheet("font-size: 24px; font-weight: bold;")
         content_layout.addWidget(title)
 
-        sprite_label = QLabel(central)
-        sprite_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        sprite_path = ASSETS_DIR / "gen1" / "Pikachu.png"
-        if sprite_path.exists():
-            pixmap = QPixmap(str(sprite_path)).scaled(
-                192,
-                192,
-                Qt.AspectRatioMode.KeepAspectRatio,
-                Qt.TransformationMode.FastTransformation,
-            )
-            sprite_label.setPixmap(pixmap)
-        else:
-            sprite_label.setText("Спрайт не найден")
-        content_layout.addWidget(sprite_label)
+        self._sprite_label = QLabel(central)
+        self._sprite_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._update_active_pokemon_sprite()
+        content_layout.addWidget(self._sprite_label)
 
         subtitle = QLabel("Окно PokeDons запущено вместе с Anki", central)
         subtitle.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -156,6 +146,28 @@ class PokeDonsWindow(QMainWindow):
         root_layout.addStretch()
 
         self.setCentralWidget(central)
+
+    def _update_active_pokemon_sprite(self) -> None:
+        pokemon = get_pokemon_by_name(self._player.active_pokemon)
+        if pokemon is not None:
+            sprite_path = ASSETS_DIR / pokemon.asset_path
+        else:
+            sprite_path = ASSETS_DIR / "gen1" / "Pikachu.png"
+
+        if sprite_path.exists():
+            pixmap = QPixmap(str(sprite_path)).scaled(
+                192,
+                192,
+                Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.FastTransformation,
+            )
+            self._sprite_label.setPixmap(pixmap)
+        else:
+            self._sprite_label.setText("Спрайт не найден")
+
+    def refresh_active_pokemon(self) -> None:
+        self._player = get_player()
+        self._update_active_pokemon_sprite()
 
     def refresh_coins(self) -> None:
         self._player = get_player()
@@ -171,7 +183,10 @@ class PokeDonsWindow(QMainWindow):
 
     def open_pokemon_list(self) -> None:
         if self._pokemon_list_window is None:
-            self._pokemon_list_window = PokemonListWindow(self)
+            self._pokemon_list_window = PokemonListWindow(
+                self,
+                on_active_pokemon_changed=self.refresh_active_pokemon,
+            )
         else:
             self._pokemon_list_window.refresh()
         self._pokemon_list_window.show()
