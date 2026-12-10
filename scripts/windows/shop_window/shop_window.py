@@ -20,8 +20,10 @@ from aqt.qt import (
 
 try:
     from ....database import ShopItem, get_shop_items, init_db
+    from ...code import buy_shop_item
 except ImportError:
     from database import ShopItem, get_shop_items, init_db
+    from scripts.code import buy_shop_item
 
 ADDON_ROOT = Path(__file__).resolve().parents[3]
 ASSETS_DIR = ADDON_ROOT / "assets"
@@ -36,11 +38,13 @@ class ShopItemCard(QFrame):
         item: ShopItem,
         coin_pixmap: QPixmap,
         on_select: Callable[[ShopItem], None],
+        on_buy: Callable[[ShopItem], None],
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
         self._item = item
         self._on_select = on_select
+        self._on_buy = on_buy
         self.setObjectName("shopItemCard")
         self.setFrameShape(QFrame.Shape.StyledPanel)
         self.setFixedWidth(136)
@@ -109,14 +113,19 @@ class ShopItemCard(QFrame):
         super().mousePressEvent(event)
 
     def _on_buy_clicked(self) -> None:
-        pass
+        self._on_buy(self._item)
 
 
 class ShopWindow(QDialog):
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(
+        self,
+        parent: QWidget | None = None,
+        on_purchase: Callable[[], None] | None = None,
+    ) -> None:
         super().__init__(parent)
         self.setWindowTitle("PokeDons — Магазин")
-        self.resize(620, 680)
+        self.resize(630, 680)
+        self._on_purchase = on_purchase
 
         init_db()
         self._coin_pixmap = self._load_coin_pixmap()
@@ -201,6 +210,13 @@ class ShopWindow(QDialog):
         else:
             self._desc_icon.clear()
 
+    def _handle_buy(self, item: ShopItem) -> None:
+        result = buy_shop_item(item)
+        self._show_item_description(item)
+        self._desc_text.setText(result.message)
+        if result.success and self._on_purchase is not None:
+            self._on_purchase()
+
     def refresh(self) -> None:
         while self._grid_layout.count():
             child = self._grid_layout.takeAt(0)
@@ -216,6 +232,7 @@ class ShopWindow(QDialog):
                 item,
                 self._coin_pixmap,
                 self._show_item_description,
+                self._handle_buy,
                 self._grid_container,
             )
             self._grid_layout.addWidget(card, row, col)

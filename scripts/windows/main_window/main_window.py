@@ -178,9 +178,14 @@ class PokeDonsWindow(QMainWindow):
         self._pokemon_list_window.raise_()
         self._pokemon_list_window.activateWindow()
 
+    def _on_shop_purchase(self) -> None:
+        self.refresh_coins()
+        if self._bag_window is not None:
+            self._bag_window.refresh()
+
     def open_shop(self) -> None:
         if self._shop_window is None:
-            self._shop_window = ShopWindow(self)
+            self._shop_window = ShopWindow(self, on_purchase=self._on_shop_purchase)
         else:
             self._shop_window.refresh()
         self._shop_window.show()
