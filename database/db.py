@@ -91,6 +91,25 @@ POKEBALL_PRICES: dict[str, int] = {
     "X Attack": 35,
     "X Sp. Atk": 35,
     "Dire Hit": 45,
+    # Technical Machines (TMs) by element
+    "TM Normal": 50,
+    "TM Bug": 55,
+    "TM Flying": 55,
+    "TM Poison": 60,
+    "TM Grass": 60,
+    "TM Water": 60,
+    "TM Fire": 65,
+    "TM Electric": 65,
+    "TM Rock": 65,
+    "TM Ground": 70,
+    "TM Fighting": 70,
+    "TM Ice": 75,
+    "TM Dark": 75,
+    "TM Steel": 80,
+    "TM Ghost": 80,
+    "TM Psychic": 85,
+    "TM Fairy": 85,
+    "TM Dragon": 95,
 }
 
 POKEBALL_DESCRIPTIONS: dict[str, str] = {
@@ -189,6 +208,25 @@ POKEBALL_DESCRIPTIONS: dict[str, str] = {
     "Guard Spec.": (
         "Боевой предмет. Защищает характеристики покемона от снижения на несколько ходов."
     ),
+    # Technical Machines (TMs) by element
+    "TM Normal": "Диск с атакой стихии Normal. Обучает покемона приёму обычного типа.",
+    "TM Fire": "Диск с атакой стихии Fire. Обучает покемона огненному приёму.",
+    "TM Water": "Диск с атакой стихии Water. Обучает покемона водному приёму.",
+    "TM Grass": "Диск с атакой стихии Grass. Обучает покемона травяному приёму.",
+    "TM Electric": "Диск с атакой стихии Electric. Обучает покемона электрическому приёму.",
+    "TM Ice": "Диск с атакой стихии Ice. Обучает покемона ледяному приёму.",
+    "TM Fighting": "Диск с атакой стихии Fighting. Обучает покемона боевому приёму.",
+    "TM Poison": "Диск с атакой стихии Poison. Обучает покемона ядовитому приёму.",
+    "TM Ground": "Диск с атакой стихии Ground. Обучает покемона земляному приёму.",
+    "TM Flying": "Диск с атакой стихии Flying. Обучает покемона воздушному приёму.",
+    "TM Psychic": "Диск с атакой стихии Psychic. Обучает покемона психическому приёму.",
+    "TM Bug": "Диск с атакой стихии Bug. Обучает покемона приёму типа Насекомое.",
+    "TM Rock": "Диск с атакой стихии Rock. Обучает покемона каменному приёму.",
+    "TM Ghost": "Диск с атакой стихии Ghost. Обучает покемона призрачному приёму.",
+    "TM Dragon": "Диск с атакой стихии Dragon. Обучает покемона драконьему приёму.",
+    "TM Dark": "Диск с атакой стихии Dark. Обучает покемона тёмному приёму.",
+    "TM Steel": "Диск с атакой стихии Steel. Обучает покемона стальному приёму.",
+    "TM Fairy": "Диск с атакой стихии Fairy. Обучает покемона волшебному приёму.",
 }
 
 
@@ -279,6 +317,7 @@ def _seed_shop_items(conn: sqlite3.Connection) -> None:
         "medicine",
         "stones",
         "battle_items",
+        "tms",
     ):
         folder = ASSETS_DIR / folder_name
         if not folder.exists():
