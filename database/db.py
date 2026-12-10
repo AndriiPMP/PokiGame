@@ -3,7 +3,7 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
-from .models import InventoryItem, OwnedPokemon, Player, Pokemon
+from .models import InventoryItem, OwnedPokemon, Player, Pokemon, ShopItem
 
 ADDON_ROOT = Path(__file__).resolve().parents[1]
 ASSETS_DIR = ADDON_ROOT / "assets"
@@ -32,6 +32,22 @@ def _seed_pokemon_catalog(conn: sqlite3.Connection) -> None:
         """
         INSERT OR IGNORE INTO pokemon (name, generation, asset_path)
         VALUES (?, ?, ?)
+        """,
+        rows,
+    )
+
+
+def _seed_shop_items(conn: sqlite3.Connection) -> None:
+    pokeballs_dir = ASSETS_DIR / "pokeballs"
+    if not pokeballs_dir.exists():
+        return
+
+    sprites = sorted(pokeballs_dir.glob("*.png"), key=lambda path: path.stem)
+    rows = [(path.stem, f"pokeballs/{path.name}") for path in sprites]
+    conn.executemany(
+        """
+        INSERT OR IGNORE INTO shop_items (name, asset_path, price)
+        VALUES (?, ?, NULL)
         """,
         rows,
     )
@@ -80,10 +96,18 @@ def init_db() -> None:
                 category TEXT NOT NULL DEFAULT '',
                 asset_path TEXT NOT NULL DEFAULT ''
             );
+
+            CREATE TABLE IF NOT EXISTS shop_items (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL UNIQUE,
+                asset_path TEXT NOT NULL,
+                price INTEGER
+            );
             """
         )
 
         _seed_pokemon_catalog(conn)
+        _seed_shop_items(conn)
 
 
 def get_player() -> Player:
@@ -288,3 +312,38 @@ def remove_inventory_item(item_name: str, quantity: int = 1) -> bool:
                 (new_qty, item_name),
             )
         return True
+
+
+def get_shop_items() -> list[ShopItem]:
+    with _connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT id, name, asset_path, price
+            FROM shop_items
+            ORDER BY name
+            """
+        ).fetchall()
+        return [ShopItem.from_row(row) for row in rows]
+
+
+def get_shop_item_by_name(name: str) -> ShopItem | None:
+    with _connect() as conn:
+        row = conn.execute(
+            """
+            SELECT id, name, asset_path, price
+            FROM shop_items
+            WHERE name = ?
+            """,
+            (name,),
+        ).fetchone()
+        return ShopItem.from_row(row) if row is not None else None
+
+
+def set_shop_item_price(name: str, price: int | None) -> bool:
+    value = max(0, price) if price is not None else None
+    with _connect() as conn:
+        cursor = conn.execute(
+            "UPDATE shop_items SET price = ? WHERE name = ?",
+            (value, name),
+        )
+        return cursor.rowcount > 0
