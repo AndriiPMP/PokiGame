@@ -1,3 +1,12 @@
+from .pokeball_drop import (
+    PokeballDropRule,
+    PokemonDrop,
+    get_pokeball_rule,
+    roll_chance,
+    roll_pokeball_drops,
+    roll_weighted,
+    roll_xp,
+)
 from .review_rewards import (
     REWARD_CORRECT,
     REWARD_KNOWN,
@@ -6,6 +15,7 @@ from .review_rewards import (
     register_review_rewards,
 )
 from .shop_purchase import PurchaseResult, buy_shop_item
+from .use_item import is_pokeball, use_bag_item
 from .xp_progression import (
     MAX_LEVEL,
     MIN_LEVEL,
@@ -22,11 +32,20 @@ __all__ = [
     "REWARD_KNOWN",
     "REWARD_NEW_LEARNED",
     "LevelUpResult",
+    "PokeballDropRule",
+    "PokemonDrop",
     "PurchaseResult",
     "apply_xp",
     "buy_shop_item",
     "calculate_reward",
+    "get_pokeball_rule",
+    "is_pokeball",
     "register_review_rewards",
+    "roll_chance",
+    "roll_pokeball_drops",
+    "roll_weighted",
+    "roll_xp",
+    "use_bag_item",
     "xp_progress_ratio",
     "xp_required_for_next_level",
 ]

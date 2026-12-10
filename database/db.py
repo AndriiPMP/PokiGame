@@ -10,37 +10,24 @@ ADDON_ROOT = Path(__file__).resolve().parents[1]
 ASSETS_DIR = ADDON_ROOT / "assets"
 USER_FILES_DIR = ADDON_ROOT / "user_files"
 DB_PATH = USER_FILES_DIR / "pokedons.db"
-ELEMENTS_FILE = Path(__file__).resolve().parent / "pokemon_elements.json"
-STAGES_FILE = Path(__file__).resolve().parent / "pokemon_stages.json"
-RARITIES_FILE = Path(__file__).resolve().parent / "pokemon_rarities.json"
+DATA_DIR = Path(__file__).resolve().parent / "data"
+ELEMENTS_FILE = DATA_DIR / "pokemon_elements.json"
+STAGES_FILE = DATA_DIR / "pokemon_stages.json"
+RARITIES_FILE = DATA_DIR / "pokemon_rarities.json"
 
 POKEBALL_PRICES: dict[str, int] = {
     "Poke Ball": 10,
     "Premier Ball": 15,
-    "Heal Ball": 20,
-    "Nest Ball": 25,
     "Great Ball": 35,
     "Dive Ball": 45,
     "Lure Ball": 45,
     "Net Ball": 45,
-    "Safari Ball": 50,
     "Sport Ball": 50,
-    "Friend Ball": 55,
-    "Luxury Ball": 60,
     "Repeat Ball": 60,
-    "Fast Ball": 65,
-    "Heavy Ball": 65,
-    "Level Ball": 70,
-    "Love Ball": 70,
     "Moon Ball": 75,
     "Dusk Ball": 80,
-    "Timer Ball": 80,
     "Ultra Ball": 90,
-    "Quick Ball": 100,
-    "Dream Ball": 120,
-    "Park Ball": 130,
     "Beast Ball": 150,
-    "Cherish Ball": 180,
     "Master Ball": 300,
     # Friendship & boost items
     "Pomeg Berry": 20,
@@ -61,36 +48,33 @@ POKEBALL_PRICES: dict[str, int] = {
 
 POKEBALL_DESCRIPTIONS: dict[str, str] = {
     "Beast Ball": "Особый покебол из другого измерения. Выпадают: Ultra Beast.",
-    "Cherish Ball": "Редкий праздничный покебол, созданный в честь особых событий.",
     "Dive Ball": "Подводный покебол. Выпадают покемоны стихии Water (1-я стадия).",
-    "Dream Ball": "Отлично подходит для поимки спящих покемонов.",
     "Dusk Ball": "Сумеречный покебол. Выпадают покемоны стихий Dark и Ghost (1-я стадия).",
-    "Fast Ball": "Увеличивает шанс поимки очень быстрых покемонов.",
-    "Friend Ball": "Делает пойманного покемона более дружелюбным с самого начала.",
-    "Great Ball": "Улучшенный покебол. Выпадают: Common и Starter (1-я стадия).",
-    "Heal Ball": (
-        "Полностью восстанавливает здоровье и снимает статусные эффекты пойманного покемона."
+    "Great Ball": (
+        "Улучшенный покебол (до 5 покемонов, 15–60 XP). "
+        "Выпадают: Common, Starter и редкий шанс на Pseudo-Legendary."
     ),
-    "Heavy Ball": "Чем тяжелее покемон, тем выше шанс его поймать.",
-    "Level Ball": "Эффективнее, если уровень твоего покемона значительно выше, чем у дикого.",
-    "Love Ball": "Повышает шанс поимки покемона противоположного пола того же вида.",
     "Lure Ball": "Покебол для водной охоты. Выпадают покемоны стихий Water и Ice (1-я стадия).",
-    "Luxury Ball": "Уютный покебол, ускоряющий рост дружбы с пойманным покемоном.",
-    "Master Ball": "Легендарный покебол. Гарантированно выпадают: Legendary или Mythical.",
-    "Moon Ball": "Лунный покебол. Выпадают покемоны стихий Fairy и Psychic (1-я стадия).",
-    "Nest Ball": "Чем ниже уровень дикого покемона, тем выше шанс его поймать.",
-    "Net Ball": "Сетчатый покебол. Выпадают покемоны стихий Water и Bug (1-я стадия).",
-    "Park Ball": "Специальный покебол для ловли покемонов в Парке.",
-    "Poke Ball": "Классический базовый покебол. Выпадают: Common (1-я стадия).",
-    "Premier Ball": (
-        "Коллекционный базовый покебол. Выпадают: Common и повышенный шанс на Starter (1-я стадия)."
+    "Master Ball": (
+        "Легендарный покебол (до 8 покемонов, 50–200 XP). "
+        "Открывает шанс на Legendary и Mythical покемонов."
     ),
-    "Quick Ball": "Максимально эффективен, если бросить его на самом первом ходу боя.",
-    "Repeat Ball": "Увеличивает шанс поимки покемонов тех видов, которые уже есть в коллекции.",
-    "Safari Ball": "Специальный покебол, используемый в Сафари-зоне.",
+    "Moon Ball": "Лунный покебол. Выпадают покемоны стихий Fairy и Psychic (1-я стадия).",
+    "Net Ball": "Сетчатый покебол. Выпадают покемоны стихий Water и Bug (1-я стадия).",
+    "Poke Ball": "Классический базовый покебол (до 2 покемонов, 5–15 XP). Выпадают: Common.",
+    "Premier Ball": (
+        "Коллекционный покебол (до 3 покемонов, 10–25 XP). "
+        "Выпадают: Common и небольшой шанс на Starter."
+    ),
+    "Repeat Ball": (
+        "Покебол повторения (до 4 покемонов, 20–70 XP). "
+        "Выпадают только те покемоны, которые уже есть в вашей коллекции."
+    ),
     "Sport Ball": "Турнирный покебол. Выпадают покемоны стихии Bug (1-я стадия).",
-    "Timer Ball": "Становится всё эффективнее с каждым прошедшим ходом боя.",
-    "Ultra Ball": "Мощный покебол. Выпадают: Common, Starter и Pseudo-Legendary (1-я стадия).",
+    "Ultra Ball": (
+        "Мощный покебол (до 8 покемонов, 30–150 XP). "
+        "Выпадают: Common, Starter, Pseudo-Legendary и редкий шанс на Legendary."
+    ),
     # Friendship & boost items
     "Pomeg Berry": "Ягода дружбы. Повышает дружбу с выбранным покемоном.",
     "Kelpsy Berry": "Ягода дружбы. Повышает дружбу с выбранным покемоном.",
@@ -186,6 +170,8 @@ def _seed_shop_items(conn: sqlite3.Connection) -> None:
         if not folder.exists():
             continue
         for path in sorted(folder.glob("*.png"), key=lambda p: p.stem):
+            if path.stem not in POKEBALL_PRICES:
+                continue
             rows.append(
                 (
                     path.stem,
@@ -196,6 +182,13 @@ def _seed_shop_items(conn: sqlite3.Connection) -> None:
             )
     if not rows:
         return
+
+    allowed_names = [row[0] for row in rows]
+    placeholders = ",".join("?" for _ in allowed_names)
+    conn.execute(
+        f"DELETE FROM shop_items WHERE name NOT IN ({placeholders})",
+        allowed_names,
+    )
     conn.executemany(
         """
         INSERT OR IGNORE INTO shop_items (name, asset_path, price, description)
@@ -390,6 +383,42 @@ def has_pokemon(name: str) -> bool:
             (name,),
         ).fetchone()
         return row is not None
+
+
+def get_owned_pokemon_by_name(name: str) -> OwnedPokemon | None:
+    with _connect() as conn:
+        row = conn.execute(
+            """
+            SELECT
+                op.id,
+                op.pokemon_id,
+                p.name,
+                p.generation,
+                p.asset_path,
+                op.xp,
+                op.level,
+                op.evolves_to_id,
+                op.evolution_level,
+                op.obtained_at
+            FROM owned_pokemon op
+            JOIN pokemon p ON p.id = op.pokemon_id
+            WHERE p.name = ?
+            """,
+            (name,),
+        ).fetchone()
+        return OwnedPokemon.from_row(row) if row is not None else None
+
+
+def update_owned_pokemon_progress(pokemon_id: int, level: int, xp: int) -> None:
+    with _connect() as conn:
+        conn.execute(
+            """
+            UPDATE owned_pokemon
+            SET level = ?, xp = ?
+            WHERE pokemon_id = ?
+            """,
+            (level, xp, pokemon_id),
+        )
 
 
 def add_owned_pokemon(

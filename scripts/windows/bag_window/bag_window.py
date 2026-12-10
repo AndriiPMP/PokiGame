@@ -18,8 +18,10 @@ from aqt.qt import (
 
 try:
     from ....database import InventoryItem, get_inventory, init_db
+    from ...code import use_bag_item
 except ImportError:
     from database import InventoryItem, get_inventory, init_db
+    from scripts.code import use_bag_item
 
 ADDON_ROOT = Path(__file__).resolve().parents[3]
 ASSETS_DIR = ADDON_ROOT / "assets"
@@ -92,6 +94,7 @@ class BagWindow(QDialog):
         super().__init__(parent)
         self.setWindowTitle("PokeDons — Рюкзак")
         self.resize(630, 600)
+        self._active_child_window: QDialog | None = None
 
         init_db()
         self._setup_ui()
@@ -119,7 +122,10 @@ class BagWindow(QDialog):
         layout.addWidget(self._scroll_area)
 
     def _handle_use(self, item: InventoryItem) -> None:
-        pass
+        window = use_bag_item(item, parent=self)
+        if window is not None:
+            self._active_child_window = window
+            self.refresh()
 
     def refresh(self) -> None:
         while self._grid_layout.count():
