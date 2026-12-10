@@ -877,7 +877,7 @@ def evolve_owned_pokemon(owned_pokemon_id: int, target_pokemon_name: str) -> boo
             return False
 
         target_row = conn.execute(
-            "SELECT id, name, rarity FROM pokemon WHERE name = ?",
+            "SELECT id, name, rarity, stage FROM pokemon WHERE name = ?",
             (target_pokemon_name,),
         ).fetchone()
         if target_row is None:
@@ -890,7 +890,11 @@ def evolve_owned_pokemon(owned_pokemon_id: int, target_pokemon_name: str) -> boo
         if already_owned is not None:
             return False
 
-        new_max_hp = calculate_max_hp(int(owned_row["level"]), str(target_row["rarity"]))
+        new_max_hp = calculate_max_hp(
+            int(owned_row["level"]),
+            str(target_row["rarity"]),
+            stage=int(target_row["stage"]),
+        )
         old_max_hp = max(1, int(owned_row["max_hp"]))
         hp_ratio = min(1.0, max(0.0, int(owned_row["hp"]) / old_max_hp))
         new_hp = max(1, round(new_max_hp * hp_ratio))

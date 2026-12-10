@@ -6,10 +6,12 @@ from .evolution import (
     required_friendship_for_evolution,
 )
 from .hp_progression import (
+    EVOLUTION_STAGE_MULTIPLIERS,
     RARITY_HP_CONFIG,
     RarityHpConfig,
     calculate_max_hp,
     get_base_hp,
+    get_evolution_stage_multiplier,
     scale_hp_on_level_up,
 )
 from .pokeball_drop import (
@@ -65,6 +67,7 @@ from .xp_progression import (
 )
 
 __all__ = [
+    "EVOLUTION_STAGE_MULTIPLIERS",
     "MAX_ACTIVE_SKILLS",
     "MAX_LEVEL",
     "MAX_SKILL_TOTAL_XP",
@@ -102,6 +105,7 @@ __all__ = [
     "calculate_reward",
     "get_base_hp",
     "get_evolution_candidates",
+    "get_evolution_stage_multiplier",
     "get_pokeball_rule",
     "get_tm_element",
     "is_evolution_stone",

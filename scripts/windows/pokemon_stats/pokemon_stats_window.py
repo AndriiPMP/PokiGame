@@ -263,12 +263,17 @@ class PokemonStatsWindow(QDialog):
 
         # Полоска атаки (оранжевая)
         rarity = catalog_pokemon.rarity if catalog_pokemon is not None else "Common"
+        self._pokemon_stage = catalog_pokemon.stage if catalog_pokemon is not None else 1
         total_abilities_for_max = (
             len([a.strip() for a in catalog_pokemon.ability.split(",") if a.strip()])
             if catalog_pokemon is not None
             else 1
         )
-        self._max_atk = calculate_max_pokemon_power(rarity, total_abilities_for_max)
+        self._max_atk = calculate_max_pokemon_power(
+            rarity,
+            total_abilities_for_max,
+            stage=self._pokemon_stage,
+        )
 
         atk_row = QHBoxLayout()
         atk_row.setSpacing(8)
@@ -447,7 +452,11 @@ class PokemonStatsWindow(QDialog):
             for ab in self._selected_skills
             if ab is not None
         ]
-        current_atk = calculate_pokemon_power(self._pokemon.max_hp, selected_xps)
+        current_atk = calculate_pokemon_power(
+            self._pokemon.max_hp,
+            selected_xps,
+            stage=self._pokemon_stage,
+        )
         self._atk_label.setText(f"ATK. {current_atk}/{self._max_atk}")
         atk_percent = round((current_atk / max(1, self._max_atk)) * 100)
         self._atk_bar.setValue(min(100, max(0, atk_percent)))

@@ -3,11 +3,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 try:
-    from .hp_progression import calculate_max_hp
+    from .hp_progression import calculate_max_hp, get_evolution_stage_multiplier
     from .skill_xp_progression import MAX_SKILL_TOTAL_XP
     from .xp_progression import MAX_LEVEL
 except ImportError:
-    from scripts.code.hp_progression import calculate_max_hp
+    from scripts.code.hp_progression import calculate_max_hp, get_evolution_stage_multiplier
     from scripts.code.skill_xp_progression import MAX_SKILL_TOTAL_XP
     from scripts.code.xp_progression import MAX_LEVEL
 
@@ -24,13 +24,15 @@ class PokemonPowerBreakdown:
     avg_skill_xp: float
     count_multiplier: float
     xp_multiplier: float
+    stage_multiplier: float = 1.0
 
 
 def calculate_pokemon_power_breakdown(
     max_hp: int,
     skill_xps: list[int],
+    stage: int = 1,
 ) -> PokemonPowerBreakdown:
-    """Calculate Pokémon combat power from its max HP and selected skills' total XP."""
+    """Calculate Pokémon combat power from max HP, selected skills' XP, and evolution stage."""
     safe_hp = max(1, max_hp)
     clamped_xps = [min(MAX_SKILL_TOTAL_XP, max(0, xp)) for xp in skill_xps[:MAX_ACTIVE_SKILLS]]
     if not clamped_xps:
@@ -42,7 +44,8 @@ def calculate_pokemon_power_breakdown(
     count_multiplier = 1.0 + SKILL_COUNT_BONUS * (skill_count - 1)
     xp_ratio = avg_xp / max(1, MAX_SKILL_TOTAL_XP)
     xp_multiplier = 1.0 + SKILL_XP_MAX_BONUS * xp_ratio
-    power = max(1, round(safe_hp * count_multiplier * xp_multiplier))
+    stage_multiplier = get_evolution_stage_multiplier(stage)
+    power = max(1, round(safe_hp * count_multiplier * xp_multiplier * stage_multiplier))
 
     return PokemonPowerBreakdown(
         power=power,
@@ -51,29 +54,36 @@ def calculate_pokemon_power_breakdown(
         avg_skill_xp=round(avg_xp, 2),
         count_multiplier=round(count_multiplier, 3),
         xp_multiplier=round(xp_multiplier, 3),
+        stage_multiplier=round(stage_multiplier, 3),
     )
 
 
-def calculate_pokemon_power(max_hp: int, skill_xps: list[int]) -> int:
+def calculate_pokemon_power(
+    max_hp: int,
+    skill_xps: list[int],
+    stage: int = 1,
+) -> int:
     """Return a single integer power score for a Pokémon."""
-    return calculate_pokemon_power_breakdown(max_hp, skill_xps).power
+    return calculate_pokemon_power_breakdown(max_hp, skill_xps, stage=stage).power
 
 
 def calculate_pokemon_power_by_rarity(
     rarity: str,
     level: int,
     skill_xps: list[int],
+    stage: int = 1,
 ) -> int:
-    """Calculate Pokémon power using its rarity, level, and selected skills' total XP."""
-    max_hp = calculate_max_hp(level, rarity)
-    return calculate_pokemon_power(max_hp, skill_xps)
+    """Calculate Pokémon power using rarity, level, selected skills' XP, and evolution stage."""
+    max_hp = calculate_max_hp(level, rarity, stage=stage)
+    return calculate_pokemon_power(max_hp, skill_xps, stage=stage)
 
 
 def calculate_max_pokemon_power(
     rarity: str,
     total_abilities_count: int = MAX_ACTIVE_SKILLS,
+    stage: int = 1,
 ) -> int:
     """Calculate maximum achievable power for a Pokémon at MAX_LEVEL with maxed skill XP."""
     max_skills = min(MAX_ACTIVE_SKILLS, max(1, total_abilities_count))
     max_skill_xps = [MAX_SKILL_TOTAL_XP] * max_skills
-    return calculate_pokemon_power_by_rarity(rarity, MAX_LEVEL, max_skill_xps)
+    return calculate_pokemon_power_by_rarity(rarity, MAX_LEVEL, max_skill_xps, stage=stage)
