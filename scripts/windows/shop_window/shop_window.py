@@ -39,6 +39,7 @@ SHOP_CATEGORIES: list[tuple[str, str, str]] = [
     ("items", "Friendship Items", "items/Pomeg Berry.png"),
     ("equipment", "Passive Items", "equipment/Amulet Coin.png"),
     ("medicine", "Medicine", "medicine/Potion.png"),
+    ("stones", "Evolution Stones", "stones/Fire Stone.png"),
 ]
 
 
@@ -134,7 +135,7 @@ class ShopWindow(QDialog):
     ) -> None:
         super().__init__(parent)
         self.setWindowTitle("PokeDons — Магазин")
-        self.resize(630, 680)
+        self.resize(720, 680)
         self._on_purchase = on_purchase
         self._active_category = "pokeballs"
         self._category_buttons: dict[str, QPushButton] = {}

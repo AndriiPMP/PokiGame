@@ -71,6 +71,17 @@ POKEBALL_PRICES: dict[str, int] = {
     "Max Potion": 65,
     "Full Restore": 80,
     "Max Revive": 90,
+    # Evolution stones
+    "Fire Stone": 80,
+    "Water Stone": 80,
+    "Thunder Stone": 80,
+    "Leaf Stone": 80,
+    "Ice Stone": 85,
+    "Moon Stone": 95,
+    "Sun Stone": 95,
+    "Shiny Stone": 110,
+    "Dusk Stone": 110,
+    "Dawn Stone": 110,
 }
 
 POKEBALL_DESCRIPTIONS: dict[str, str] = {
@@ -147,6 +158,17 @@ POKEBALL_DESCRIPTIONS: dict[str, str] = {
     "Max Potion": "Элитное зелье. Полностью восстанавливает HP покемона.",
     "Full Restore": "Полностью восстанавливает HP и снимает все негативные эффекты.",
     "Max Revive": "Оживляет ослабевшего покемона и полностью восстанавливает его HP.",
+    # Evolution stones
+    "Fire Stone": "Огненный камень. Вызывает эволюцию у подходящих покемонов стихии Fire.",
+    "Water Stone": "Водный камень. Вызывает эволюцию у подходящих покемонов стихии Water.",
+    "Thunder Stone": "Громовой камень. Вызывает эволюцию у подходящих покемонов стихии Electric.",
+    "Leaf Stone": "Лиственный камень. Вызывает эволюцию у подходящих покемонов стихии Grass.",
+    "Ice Stone": "Ледяной камень. Вызывает эволюцию у подходящих покемонов стихии Ice.",
+    "Moon Stone": "Лунный камень. Вызывает эволюцию у особых лунных и волшебных покемонов.",
+    "Sun Stone": "Солнечный камень. Вызывает эволюцию у особых солнечных и травяных покемонов.",
+    "Shiny Stone": "Сияющий камень. Вызывает эволюцию у редких светлых покемонов.",
+    "Dusk Stone": "Сумеречный камень. Вызывает эволюцию у покемонов стихий Dark и Ghost.",
+    "Dawn Stone": "Камень рассвета. Вызывает эволюцию у особых покемонов.",
 }
 
 
@@ -230,7 +252,7 @@ def _seed_pokemon_catalog(conn: sqlite3.Connection) -> None:
 
 def _seed_shop_items(conn: sqlite3.Connection) -> None:
     seen: dict[str, tuple[str, str, int | None, str]] = {}
-    for folder_name in ("pokeballs", "items", "equipment", "medicine"):
+    for folder_name in ("pokeballs", "items", "equipment", "medicine", "stones"):
         folder = ASSETS_DIR / folder_name
         if not folder.exists():
             continue
