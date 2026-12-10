@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+
+# Linters / caches
+.ruff_cache/
+.mypy_cache/
+.pytest_cache/
+
+# Anki add-on runtime & packaging
+meta.json
+user_files/
+*.ankiaddon
+
+# Editors & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
