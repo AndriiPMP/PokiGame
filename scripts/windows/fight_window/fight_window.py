@@ -74,6 +74,11 @@ class FightPokemonCard(QFrame):
         layout.setSpacing(6)
         layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
+        atk_label = QLabel(f"ATK. {pokemon.power}", self)
+        atk_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        atk_label.setStyleSheet("font-size: 12px; font-weight: bold; color: #f97316;")
+        layout.addWidget(atk_label)
+
         sprite_label = QLabel(self)
         sprite_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         sprite_path = ASSETS_DIR / pokemon.asset_path
@@ -163,7 +168,8 @@ class FightWindow(QDialog):
             grid.setSpacing(10)
             grid.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
 
-            for index, pokemon in enumerate(grouped[rarity]):
+            sorted_pokes = sorted(grouped[rarity], key=lambda p: (p.power, p.name))
+            for index, pokemon in enumerate(sorted_pokes):
                 row = index // GRID_COLUMNS
                 col = index % GRID_COLUMNS
                 card = FightPokemonCard(

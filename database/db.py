@@ -23,6 +23,7 @@ STAGES_FILE = DATA_DIR / "pokemon_stages.json"
 RARITIES_FILE = DATA_DIR / "pokemon_rarities.json"
 DESCRIPTIONS_FILE = DATA_DIR / "pokemon_descriptions.json"
 ABILITIES_FILE = DATA_DIR / "pokemon_abilities.json"
+POWERS_FILE = DATA_DIR / "pokemon_powers.json"
 
 POKEBALL_PRICES: dict[str, int] = {
     "Poke Ball": 10,
@@ -285,6 +286,11 @@ def _seed_pokemon_catalog(conn: sqlite3.Connection) -> None:
     rarities = _load_pokemon_rarities()
     descriptions = _load_pokemon_descriptions()
     abilities = _load_pokemon_abilities()
+    powers: dict[str, int] = (
+        {str(k): int(v) for k, v in json.loads(POWERS_FILE.read_text(encoding="utf-8")).items()}
+        if POWERS_FILE.exists()
+        else {}
+    )
     sprites = sorted(
         ASSETS_DIR.glob("gen*/*.png"),
         key=lambda path: (path.parent.name, path.stem),
@@ -299,27 +305,29 @@ def _seed_pokemon_catalog(conn: sqlite3.Connection) -> None:
             rarities.get(path.stem, "Common"),
             descriptions.get(path.stem, ""),
             f"hit, {abilities[path.stem]}" if abilities.get(path.stem) else "hit",
+            powers.get(path.stem, 20),
         )
         for path in sprites
     ]
     conn.executemany(
         """
         INSERT OR IGNORE INTO pokemon (
-            name, generation, element, asset_path, stage, rarity, description, ability
+            name, generation, element, asset_path, stage, rarity, description, ability, power
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         rows,
     )
     conn.executemany(
         """
         UPDATE pokemon
-        SET element = ?, asset_path = ?, stage = ?, rarity = ?, description = ?, ability = ?
+        SET element = ?, asset_path = ?, stage = ?, rarity = ?,
+            description = ?, ability = ?, power = ?
         WHERE name = ?
         """,
         [
-            (element, asset_path, stage, rarity, description, ability, name)
-            for name, _, element, asset_path, stage, rarity, description, ability in rows
+            (element, asset_path, stage, rarity, description, ability, power, name)
+            for name, _, element, asset_path, stage, rarity, description, ability, power in rows
         ],
     )
 
