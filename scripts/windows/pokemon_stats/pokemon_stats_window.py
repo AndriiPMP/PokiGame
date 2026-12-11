@@ -107,6 +107,25 @@ def _make_type_badge(element_name: str, parent: QWidget) -> QLabel:
     return badge
 
 
+def _make_buff_badge(buff_name: str, parent: QWidget) -> QLabel:
+    badge = QLabel(buff_name.upper(), parent)
+    badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    badge.setMinimumWidth(68)
+    badge.setStyleSheet(
+        """
+        QLabel {
+            background-color: transparent;
+            border: 1px solid rgba(255, 255, 255, 0.55);
+            border-radius: 5px;
+            font-size: 11px;
+            font-weight: bold;
+            padding: 3px 10px;
+        }
+        """
+    )
+    return badge
+
+
 def _make_green_check_icon() -> QIcon:
     pixmap = QPixmap(16, 16)
     pixmap.fill(Qt.GlobalColor.transparent)
@@ -245,6 +264,21 @@ class PokemonStatsWindow(QDialog):
 
         type_row.addStretch()
         info_col.addLayout(type_row)
+
+        # Бафы покемона из owned_pokemon.buffs
+        buffs = [part.strip() for part in self._pokemon.buffs.split(",") if part.strip()]
+        if buffs:
+            buffs_row = QHBoxLayout()
+            buffs_row.setSpacing(6)
+            buffs_label = QLabel("Бафы:", self)
+            buffs_label.setStyleSheet("font-size: 13px; font-weight: bold;")
+            buffs_row.addWidget(buffs_label)
+
+            for buff in buffs:
+                buffs_row.addWidget(_make_buff_badge(buff, self))
+
+            buffs_row.addStretch()
+            info_col.addLayout(buffs_row)
 
         # Полоска здоровья (красная)
         hp_row = QHBoxLayout()
@@ -456,6 +490,7 @@ class PokemonStatsWindow(QDialog):
             self._pokemon.max_hp,
             selected_xps,
             stage=self._pokemon_stage,
+            buffs=self._pokemon.buffs,
         )
         self._atk_label.setText(f"ATK. {current_atk}/{self._max_atk}")
         atk_percent = round((current_atk / max(1, self._max_atk)) * 100)

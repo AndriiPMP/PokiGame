@@ -46,6 +46,7 @@ from .pokeball_drop import (
     roll_xp,
 )
 from .power_calculation import (
+    BUFF_POWER_MULTIPLIER,
     MAX_ACTIVE_SKILLS,
     SKILL_COUNT_BONUS,
     SKILL_XP_MAX_BONUS,
@@ -54,6 +55,7 @@ from .power_calculation import (
     calculate_pokemon_power,
     calculate_pokemon_power_breakdown,
     calculate_pokemon_power_by_rarity,
+    count_buffs,
 )
 from .review_rewards import (
     REWARD_CORRECT,
@@ -96,6 +98,7 @@ from .xp_progression import (
 )
 
 __all__ = [
+    "BUFF_POWER_MULTIPLIER",
     "EVOLUTION_STAGE_MULTIPLIERS",
     "FIGHT_POWER_MULTIPLIER",
     "FIGHT_REWARD_TABLES",
@@ -145,6 +148,7 @@ __all__ = [
     "calculate_pokemon_power_breakdown",
     "calculate_pokemon_power_by_rarity",
     "calculate_reward",
+    "count_buffs",
     "friendship_xp_required_for_next_level",
     "get_base_hp",
     "get_evolution_candidates",

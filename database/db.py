@@ -454,6 +454,7 @@ def init_db() -> None:
                 friendship_level INTEGER NOT NULL DEFAULT 0,
                 friendship_xp INTEGER NOT NULL DEFAULT 0,
                 ability TEXT NOT NULL DEFAULT 'hit',
+                buffs TEXT NOT NULL DEFAULT '',
                 obtained_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             );
 
@@ -527,6 +528,8 @@ def init_db() -> None:
             conn.execute("ALTER TABLE owned_pokemon ADD COLUMN max_hp INTEGER NOT NULL DEFAULT 20")
         if "ability" not in owned_cols:
             conn.execute("ALTER TABLE owned_pokemon ADD COLUMN ability TEXT NOT NULL DEFAULT 'hit'")
+        if "buffs" not in owned_cols:
+            conn.execute("ALTER TABLE owned_pokemon ADD COLUMN buffs TEXT NOT NULL DEFAULT ''")
 
         ability_cols = {
             row["name"]
@@ -642,6 +645,7 @@ def get_owned_pokemon() -> list[OwnedPokemon]:
                 op.friendship_xp,
                 p.description,
                 op.ability,
+                op.buffs,
                 op.obtained_at
             FROM owned_pokemon op
             JOIN pokemon p ON p.id = op.pokemon_id
@@ -683,6 +687,7 @@ def get_owned_pokemon_by_name(name: str) -> OwnedPokemon | None:
                 op.friendship_xp,
                 p.description,
                 op.ability,
+                op.buffs,
                 op.obtained_at
             FROM owned_pokemon op
             JOIN pokemon p ON p.id = op.pokemon_id

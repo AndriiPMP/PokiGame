@@ -22,6 +22,7 @@ class OwnedPokemon:
     friendship_xp: int = 0
     description: str = ""
     ability: str = "hit"
+    buffs: str = ""
     obtained_at: str = ""
 
     @classmethod
@@ -42,5 +43,6 @@ class OwnedPokemon:
             friendship_xp=max(0, int(row["friendship_xp"])),
             description=str(row["description"]),
             ability=str(row["ability"]),
+            buffs=str(row["buffs"]),
             obtained_at=str(row["obtained_at"]),
         )

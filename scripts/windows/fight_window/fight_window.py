@@ -93,7 +93,7 @@ def _get_active_pokemon_attack() -> int:
         skill_total_xp(ability_stats[ab].level, ability_stats[ab].xp) if ab in ability_stats else 0
         for ab in owned_abilities
     ]
-    return calculate_pokemon_power(owned.max_hp, skill_xps, stage=stage)
+    return calculate_pokemon_power(owned.max_hp, skill_xps, stage=stage, buffs=owned.buffs)
 
 
 class FightPokemonCard(QFrame):

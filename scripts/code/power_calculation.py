@@ -14,6 +14,16 @@ except ImportError:
 MAX_ACTIVE_SKILLS = 4
 SKILL_COUNT_BONUS = 0.15
 SKILL_XP_MAX_BONUS = 0.72
+BUFF_POWER_MULTIPLIER = 1.15
+
+
+def count_buffs(buffs: str | list[str] | tuple[str, ...] | int = "") -> int:
+    """Count active buffs from a comma-separated DB string, sequence, or integer."""
+    if isinstance(buffs, int):
+        return max(0, buffs)
+    if isinstance(buffs, str):
+        return len([part.strip() for part in buffs.split(",") if part.strip()])
+    return len([str(part).strip() for part in buffs if str(part).strip()])
 
 
 @dataclass(frozen=True)
@@ -25,14 +35,17 @@ class PokemonPowerBreakdown:
     count_multiplier: float
     xp_multiplier: float
     stage_multiplier: float = 1.0
+    buff_count: int = 0
+    buff_multiplier: float = 1.0
 
 
 def calculate_pokemon_power_breakdown(
     max_hp: int,
     skill_xps: list[int],
     stage: int = 1,
+    buffs: str | list[str] | tuple[str, ...] | int = "",
 ) -> PokemonPowerBreakdown:
-    """Calculate Pokémon combat power from max HP, selected skills' XP, and evolution stage."""
+    """Calculate Pokémon combat power from max HP, skills' XP, evolution stage, and buffs."""
     safe_hp = max(1, max_hp)
     clamped_xps = [min(MAX_SKILL_TOTAL_XP, max(0, xp)) for xp in skill_xps[:MAX_ACTIVE_SKILLS]]
     if not clamped_xps:
@@ -45,7 +58,12 @@ def calculate_pokemon_power_breakdown(
     xp_ratio = avg_xp / max(1, MAX_SKILL_TOTAL_XP)
     xp_multiplier = 1.0 + SKILL_XP_MAX_BONUS * xp_ratio
     stage_multiplier = get_evolution_stage_multiplier(stage)
-    power = max(1, round(safe_hp * count_multiplier * xp_multiplier * stage_multiplier))
+    buff_count = count_buffs(buffs)
+    buff_multiplier = BUFF_POWER_MULTIPLIER**buff_count
+    power = max(
+        1,
+        round(safe_hp * count_multiplier * xp_multiplier * stage_multiplier * buff_multiplier),
+    )
 
     return PokemonPowerBreakdown(
         power=power,
@@ -55,6 +73,8 @@ def calculate_pokemon_power_breakdown(
         count_multiplier=round(count_multiplier, 3),
         xp_multiplier=round(xp_multiplier, 3),
         stage_multiplier=round(stage_multiplier, 3),
+        buff_count=buff_count,
+        buff_multiplier=round(buff_multiplier, 3),
     )
 
 
@@ -62,9 +82,10 @@ def calculate_pokemon_power(
     max_hp: int,
     skill_xps: list[int],
     stage: int = 1,
+    buffs: str | list[str] | tuple[str, ...] | int = "",
 ) -> int:
     """Return a single integer power score for a Pokémon."""
-    return calculate_pokemon_power_breakdown(max_hp, skill_xps, stage=stage).power
+    return calculate_pokemon_power_breakdown(max_hp, skill_xps, stage=stage, buffs=buffs).power
 
 
 def calculate_pokemon_power_by_rarity(
@@ -72,18 +93,26 @@ def calculate_pokemon_power_by_rarity(
     level: int,
     skill_xps: list[int],
     stage: int = 1,
+    buffs: str | list[str] | tuple[str, ...] | int = "",
 ) -> int:
-    """Calculate Pokémon power using rarity, level, selected skills' XP, and evolution stage."""
+    """Calculate Pokémon power using rarity, level, skills' XP, evolution stage, and buffs."""
     max_hp = calculate_max_hp(level, rarity, stage=stage)
-    return calculate_pokemon_power(max_hp, skill_xps, stage=stage)
+    return calculate_pokemon_power(max_hp, skill_xps, stage=stage, buffs=buffs)
 
 
 def calculate_max_pokemon_power(
     rarity: str,
     total_abilities_count: int = MAX_ACTIVE_SKILLS,
     stage: int = 1,
+    buffs: str | list[str] | tuple[str, ...] | int = "",
 ) -> int:
     """Calculate maximum achievable power for a Pokémon at MAX_LEVEL with maxed skill XP."""
     max_skills = min(MAX_ACTIVE_SKILLS, max(1, total_abilities_count))
     max_skill_xps = [MAX_SKILL_TOTAL_XP] * max_skills
-    return calculate_pokemon_power_by_rarity(rarity, MAX_LEVEL, max_skill_xps, stage=stage)
+    return calculate_pokemon_power_by_rarity(
+        rarity,
+        MAX_LEVEL,
+        max_skill_xps,
+        stage=stage,
+        buffs=buffs,
+    )
