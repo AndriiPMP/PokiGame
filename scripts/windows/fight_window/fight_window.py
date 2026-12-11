@@ -10,6 +10,7 @@ from aqt.qt import (
     QHBoxLayout,
     QImage,
     QLabel,
+    QMessageBox,
     QMouseEvent,
     QPixmap,
     QScrollArea,
@@ -346,5 +347,13 @@ class FightWindow(QDialog):
 
     def _on_pokemon_clicked(self, pokemon: Pokemon) -> None:
         result = attack_pokemon(pokemon)
+        if not result.success:
+            QMessageBox.information(
+                self,
+                "PokeDons — Поединки",
+                result.error_message,
+                QMessageBox.StandardButton.Ok,
+            )
+            return
         self._show_fight_rewards(result)
         self.refresh()

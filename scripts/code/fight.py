@@ -131,6 +131,8 @@ class FightResult:
     hp_lost: int = 0
     remaining_hp: int = 0
     debuff_applied: str = ""
+    success: bool = True
+    error_message: str = ""
 
 
 def has_negative_buff(buffs: str) -> bool:
@@ -181,8 +183,6 @@ def roll_fight_rewards(rarity: str) -> list[FightReward]:
 def attack_pokemon(pokemon: Pokemon) -> FightResult:
     """Attack a Pokémon: deduct HP, scale enemy power by 1.15, clear buffs, and grant drops."""
     old_power = float(pokemon.power)
-    new_power = round(old_power * FIGHT_POWER_MULTIPLIER, 4)
-    update_pokemon_power(pokemon.id, new_power)
 
     hp_lost = 0
     remaining_hp = 0
@@ -210,6 +210,19 @@ def attack_pokemon(pokemon: Pokemon) -> FightResult:
             buffs=owned.buffs,
         )
 
+        expected_hp_loss = calculate_fight_hp_loss(owned.max_hp, player_attack, old_power)
+        if owned.hp <= 0 or owned.hp <= expected_hp_loss:
+            return FightResult(
+                pokemon_name=pokemon.name,
+                old_power=old_power,
+                new_power=old_power,
+                rewards=[],
+                hp_lost=0,
+                remaining_hp=owned.hp,
+                success=False,
+                error_message="У покемона не хватает здоровья. Пожалуйста, вылечите его.",
+            )
+
         quick_claw_left = get_quick_claw_remaining(owned.buffs)
         focus_sash_left = get_timed_buff_remaining(owned.buffs, FOCUS_SASH_ITEM_NAME)
         leftovers_left = get_timed_buff_remaining(owned.buffs, LEFTOVERS_ITEM_NAME)
@@ -223,7 +236,7 @@ def attack_pokemon(pokemon: Pokemon) -> FightResult:
         if quick_claw_left > 0 and random.random() < QUICK_CLAW_DODGE_CHANCE:
             hp_lost = 0
         else:
-            hp_lost = calculate_fight_hp_loss(owned.max_hp, player_attack, old_power)
+            hp_lost = expected_hp_loss
         remaining_hp = max(0, owned.hp - hp_lost)
 
         if leftovers_left > 0 and remaining_hp < owned.max_hp:
@@ -272,6 +285,9 @@ def attack_pokemon(pokemon: Pokemon) -> FightResult:
                 update_owned_pokemon_buffs(owned.pokemon_id, new_buffs_str)
             else:
                 clear_owned_pokemon_buffs(owned.pokemon_id)
+
+    new_power = round(old_power * FIGHT_POWER_MULTIPLIER, 4)
+    update_pokemon_power(pokemon.id, new_power)
 
     rewards = roll_fight_rewards(pokemon.rarity)
     if loot_multiplier > 1.0:
