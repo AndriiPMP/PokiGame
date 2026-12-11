@@ -24,6 +24,7 @@ from .db import (
     set_shop_item_price,
     update_owned_pokemon_ability_progress,
     update_owned_pokemon_progress,
+    update_pokemon_power,
 )
 from .models import (
     InventoryItem,
@@ -66,4 +67,5 @@ __all__ = [
     "set_shop_item_price",
     "update_owned_pokemon_ability_progress",
     "update_owned_pokemon_progress",
+    "update_pokemon_power",
 ]

@@ -5,6 +5,14 @@ from .evolution import (
     get_evolution_candidates,
     required_friendship_for_evolution,
 )
+from .fight import (
+    FIGHT_POWER_MULTIPLIER,
+    FIGHT_REWARD_TABLES,
+    FightResult,
+    FightReward,
+    attack_pokemon,
+    roll_fight_rewards,
+)
 from .hp_progression import (
     EVOLUTION_STAGE_MULTIPLIERS,
     RARITY_HP_CONFIG,
@@ -68,6 +76,8 @@ from .xp_progression import (
 
 __all__ = [
     "EVOLUTION_STAGE_MULTIPLIERS",
+    "FIGHT_POWER_MULTIPLIER",
+    "FIGHT_REWARD_TABLES",
     "MAX_ACTIVE_SKILLS",
     "MAX_LEVEL",
     "MAX_SKILL_TOTAL_XP",
@@ -86,6 +96,8 @@ __all__ = [
     "SKILL_XP_MAX_BONUS",
     "STONE_ELEMENTS",
     "EvolutionCandidate",
+    "FightResult",
+    "FightReward",
     "LevelUpResult",
     "PokeballDropRule",
     "PokemonDrop",
@@ -96,6 +108,7 @@ __all__ = [
     "TmSkillDrop",
     "apply_skill_xp",
     "apply_xp",
+    "attack_pokemon",
     "buy_shop_item",
     "calculate_max_hp",
     "calculate_max_pokemon_power",
@@ -115,6 +128,7 @@ __all__ = [
     "register_review_rewards",
     "required_friendship_for_evolution",
     "roll_chance",
+    "roll_fight_rewards",
     "roll_pokeball_drops",
     "roll_tm_skill_drop",
     "roll_tm_skill_xp",

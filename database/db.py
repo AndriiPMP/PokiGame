@@ -286,8 +286,8 @@ def _seed_pokemon_catalog(conn: sqlite3.Connection) -> None:
     rarities = _load_pokemon_rarities()
     descriptions = _load_pokemon_descriptions()
     abilities = _load_pokemon_abilities()
-    powers: dict[str, int] = (
-        {str(k): int(v) for k, v in json.loads(POWERS_FILE.read_text(encoding="utf-8")).items()}
+    powers: dict[str, float] = (
+        {str(k): float(v) for k, v in json.loads(POWERS_FILE.read_text(encoding="utf-8")).items()}
         if POWERS_FILE.exists()
         else {}
     )
@@ -322,7 +322,8 @@ def _seed_pokemon_catalog(conn: sqlite3.Connection) -> None:
         """
         UPDATE pokemon
         SET element = ?, asset_path = ?, stage = ?, rarity = ?,
-            description = ?, ability = ?, power = ?
+            description = ?, ability = ?,
+            power = CASE WHEN power <= 0 THEN ? ELSE power END
         WHERE name = ?
         """,
         [
@@ -405,7 +406,7 @@ def init_db() -> None:
                 rarity TEXT NOT NULL DEFAULT 'Common',
                 description TEXT NOT NULL DEFAULT '',
                 ability TEXT NOT NULL DEFAULT 'hit',
-                power INTEGER NOT NULL DEFAULT 0
+                power REAL NOT NULL DEFAULT 0
             );
 
             CREATE TABLE IF NOT EXISTS owned_pokemon (
@@ -463,7 +464,7 @@ def init_db() -> None:
         if "ability" not in pokemon_cols:
             conn.execute("ALTER TABLE pokemon ADD COLUMN ability TEXT NOT NULL DEFAULT 'hit'")
         if "power" not in pokemon_cols:
-            conn.execute("ALTER TABLE pokemon ADD COLUMN power INTEGER NOT NULL DEFAULT 0")
+            conn.execute("ALTER TABLE pokemon ADD COLUMN power REAL NOT NULL DEFAULT 0")
 
         owned_cols = {
             row["name"] for row in conn.execute("PRAGMA table_info(owned_pokemon)").fetchall()
@@ -931,3 +932,13 @@ def evolve_owned_pokemon(owned_pokemon_id: int, target_pokemon_name: str) -> boo
             )
 
         return True
+
+
+def update_pokemon_power(pokemon_id: int, power: float) -> float:
+    new_power = max(0.0, float(power))
+    with _connect() as conn:
+        conn.execute(
+            "UPDATE pokemon SET power = ? WHERE id = ?",
+            (new_power, pokemon_id),
+        )
+    return new_power

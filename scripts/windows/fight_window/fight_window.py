@@ -7,6 +7,7 @@ from aqt.qt import (
     QDialog,
     QFrame,
     QGridLayout,
+    QHBoxLayout,
     QImage,
     QLabel,
     QMouseEvent,
@@ -27,7 +28,13 @@ try:
         get_pokemon_by_name,
         init_db,
     )
-    from ...code import MAX_ACTIVE_SKILLS, calculate_pokemon_power, skill_total_xp
+    from ...code import (
+        MAX_ACTIVE_SKILLS,
+        FightResult,
+        attack_pokemon,
+        calculate_pokemon_power,
+        skill_total_xp,
+    )
 except ImportError:
     from database import (
         Pokemon,
@@ -38,12 +45,20 @@ except ImportError:
         get_pokemon_by_name,
         init_db,
     )
-    from scripts.code import MAX_ACTIVE_SKILLS, calculate_pokemon_power, skill_total_xp
+    from scripts.code import (
+        MAX_ACTIVE_SKILLS,
+        FightResult,
+        attack_pokemon,
+        calculate_pokemon_power,
+        skill_total_xp,
+    )
 
 ADDON_ROOT = Path(__file__).resolve().parents[3]
 ASSETS_DIR = ADDON_ROOT / "assets"
 SPRITE_SIZE = 72
+REWARD_ICON_SIZE = 32
 GRID_COLUMNS = 4
+REWARD_COLUMNS = 3
 
 RARITY_ORDER: tuple[str, ...] = (
     "Common",
@@ -127,7 +142,7 @@ class FightPokemonCard(QFrame):
         layout.setSpacing(6)
         layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
-        atk_label = QLabel(f"ATK. {pokemon.power}", self)
+        atk_label = QLabel(f"ATK. {int(pokemon.power)}", self)
         atk_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         atk_color = "#f97316" if can_fight else "#6b7280"
         atk_label.setStyleSheet(f"font-size: 12px; font-weight: bold; color: {atk_color};")
@@ -176,6 +191,7 @@ class FightWindow(QDialog):
     def _setup_ui(self) -> None:
         root_layout = QVBoxLayout(self)
         root_layout.setContentsMargins(12, 12, 12, 12)
+        root_layout.setSpacing(10)
 
         self._scroll_area = QScrollArea(self)
         self._scroll_area.setWidgetResizable(True)
@@ -187,7 +203,36 @@ class FightWindow(QDialog):
         self._sections_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
 
         self._scroll_area.setWidget(self._sections_container)
-        root_layout.addWidget(self._scroll_area)
+        root_layout.addWidget(self._scroll_area, stretch=1)
+
+        self._reward_panel = QFrame(self)
+        self._reward_panel.setObjectName("fightRewardPanel")
+        self._reward_panel.setStyleSheet(
+            """
+            QFrame#fightRewardPanel {
+                border: 1px solid rgba(128, 128, 128, 0.35);
+                border-radius: 8px;
+            }
+            """
+        )
+        reward_layout = QVBoxLayout(self._reward_panel)
+        reward_layout.setContentsMargins(12, 10, 12, 10)
+        reward_layout.setSpacing(8)
+
+        self._reward_title = QLabel("", self._reward_panel)
+        self._reward_title.setStyleSheet("font-size: 14px; font-weight: bold;")
+        reward_layout.addWidget(self._reward_title)
+
+        self._reward_items_layout = QGridLayout()
+        self._reward_items_layout.setContentsMargins(0, 0, 0, 0)
+        self._reward_items_layout.setSpacing(10)
+        self._reward_items_layout.setAlignment(
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+        )
+        reward_layout.addLayout(self._reward_items_layout)
+
+        self._reward_panel.hide()
+        root_layout.addWidget(self._reward_panel)
 
     def _clear_layout(self, layout: QVBoxLayout) -> None:
         while layout.count():
@@ -205,6 +250,7 @@ class FightWindow(QDialog):
                             sub_widget.deleteLater()
 
     def refresh(self) -> None:
+        scroll_pos = self._scroll_area.verticalScrollBar().value()
         self._clear_layout(self._sections_layout)
         player_atk = _get_active_pokemon_attack()
 
@@ -244,5 +290,50 @@ class FightWindow(QDialog):
 
             self._sections_layout.addLayout(grid)
 
+        self._scroll_area.verticalScrollBar().setValue(scroll_pos)
+
+    def _show_fight_rewards(self, result: FightResult) -> None:
+        while self._reward_items_layout.count():
+            child = self._reward_items_layout.takeAt(0)
+            widget = child.widget()
+            if widget is not None:
+                widget.deleteLater()
+
+        if result.rewards:
+            self._reward_title.setText(f"Победа над {result.pokemon_name}! Добавлено в инвентарь:")
+            for idx, reward in enumerate(result.rewards):
+                item_widget = QWidget(self._reward_panel)
+                item_row = QHBoxLayout(item_widget)
+                item_row.setContentsMargins(0, 0, 0, 0)
+                item_row.setSpacing(6)
+
+                icon_label = QLabel(item_widget)
+                icon_label.setFixedSize(REWARD_ICON_SIZE, REWARD_ICON_SIZE)
+                icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+                icon_path = ASSETS_DIR / reward.asset_path
+                if icon_path.exists():
+                    pixmap = QPixmap(str(icon_path)).scaled(
+                        REWARD_ICON_SIZE,
+                        REWARD_ICON_SIZE,
+                        Qt.AspectRatioMode.KeepAspectRatio,
+                        Qt.TransformationMode.FastTransformation,
+                    )
+                    icon_label.setPixmap(pixmap)
+                item_row.addWidget(icon_label)
+
+                text_label = QLabel(f"{reward.item_name} ({reward.quantity})", item_widget)
+                text_label.setStyleSheet("font-size: 13px; font-weight: bold;")
+                item_row.addWidget(text_label)
+
+                row = idx // REWARD_COLUMNS
+                col = idx % REWARD_COLUMNS
+                self._reward_items_layout.addWidget(item_widget, row, col)
+        else:
+            self._reward_title.setText(f"Победа над {result.pokemon_name}! Награды не выпали.")
+
+        self._reward_panel.show()
+
     def _on_pokemon_clicked(self, pokemon: Pokemon) -> None:
-        pass
+        result = attack_pokemon(pokemon)
+        self._show_fight_rewards(result)
+        self.refresh()
