@@ -86,6 +86,16 @@ ELEMENT_COLORS: dict[str, tuple[str, str]] = {
 }
 
 
+MAX_EVOLUTION_STAGE = 3
+
+
+def _get_evolution_stage_bounds(pokemon_name: str) -> tuple[int, int]:
+    """Return `(current_stage, MAX_EVOLUTION_STAGE)` for `pokemon_name`."""
+    poke = get_pokemon_by_name(pokemon_name)
+    current_stage = poke.stage if poke is not None else 1
+    return current_stage, max(current_stage, MAX_EVOLUTION_STAGE)
+
+
 def _make_type_badge(element_name: str, parent: QWidget) -> QLabel:
     bg, border = ELEMENT_COLORS.get(element_name, ("#888888", "#666666"))
     badge = QLabel(element_name.upper(), parent)
@@ -220,6 +230,26 @@ class PokemonStatsWindow(QDialog):
             )
             sprite_label.setPixmap(pixmap)
         sprite_layout.addWidget(sprite_label)
+
+        current_stage, max_stage = _get_evolution_stage_bounds(self._pokemon.name)
+        evl_label = QLabel(f"EVL. {current_stage}/{max_stage}", sprite_frame)
+        evl_label.setStyleSheet(
+            """
+            QLabel {
+                font-size: 11px;
+                font-weight: bold;
+                padding: 2px 6px;
+                border: 1px solid rgba(156, 163, 175, 0.5);
+                border-radius: 4px;
+                background-color: rgba(15, 23, 42, 0.65);
+                color: #f8fafc;
+            }
+            """
+        )
+        evl_label.adjustSize()
+        evl_label.move(8, 8)
+        evl_label.raise_()
+
         top_row.addWidget(sprite_frame)
 
         # Правая половина — имя, кнопка переименования, LVL. + XP, FP. + дружба
