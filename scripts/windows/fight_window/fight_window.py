@@ -7,6 +7,7 @@ from aqt.qt import (
     QDialog,
     QFrame,
     QGridLayout,
+    QImage,
     QLabel,
     QMouseEvent,
     QPixmap,
@@ -17,9 +18,27 @@ from aqt.qt import (
 )
 
 try:
-    from ....database import Pokemon, get_all_pokemon, init_db
+    from ....database import (
+        Pokemon,
+        get_all_pokemon,
+        get_owned_pokemon_abilities,
+        get_owned_pokemon_by_name,
+        get_player,
+        get_pokemon_by_name,
+        init_db,
+    )
+    from ...code import MAX_ACTIVE_SKILLS, calculate_pokemon_power, skill_total_xp
 except ImportError:
-    from database import Pokemon, get_all_pokemon, init_db
+    from database import (
+        Pokemon,
+        get_all_pokemon,
+        get_owned_pokemon_abilities,
+        get_owned_pokemon_by_name,
+        get_player,
+        get_pokemon_by_name,
+        init_db,
+    )
+    from scripts.code import MAX_ACTIVE_SKILLS, calculate_pokemon_power, skill_total_xp
 
 ADDON_ROOT = Path(__file__).resolve().parents[3]
 ASSETS_DIR = ADDON_ROOT / "assets"
@@ -43,31 +62,65 @@ def _make_divider(parent: QWidget) -> QFrame:
     return line
 
 
+def _get_active_pokemon_attack() -> int:
+    """Return current attack power of the player's active Pokémon."""
+    player = get_player()
+    owned = get_owned_pokemon_by_name(player.active_pokemon)
+    if owned is None:
+        return 0
+
+    catalog_poke = get_pokemon_by_name(owned.name)
+    stage = catalog_poke.stage if catalog_poke is not None else 1
+
+    ability_stats = {ab.ability_name: ab for ab in get_owned_pokemon_abilities(owned.id)}
+    owned_abilities = [a.strip() for a in owned.ability.split(",") if a.strip()][:MAX_ACTIVE_SKILLS]
+    skill_xps = [
+        skill_total_xp(ability_stats[ab].level, ability_stats[ab].xp) if ab in ability_stats else 0
+        for ab in owned_abilities
+    ]
+    return calculate_pokemon_power(owned.max_hp, skill_xps, stage=stage)
+
+
 class FightPokemonCard(QFrame):
     def __init__(
         self,
         pokemon: Pokemon,
+        can_fight: bool,
         on_click: Callable[[Pokemon], None],
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
         self._pokemon = pokemon
+        self._can_fight = can_fight
         self._on_click = on_click
         self.setObjectName("fightPokemonCard")
         self.setFrameShape(QFrame.Shape.StyledPanel)
         self.setFixedWidth(136)
-        self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setStyleSheet(
-            """
-            QFrame#fightPokemonCard {
-                border: 2px solid rgba(128, 128, 128, 0.25);
-                border-radius: 8px;
-            }
-            QFrame#fightPokemonCard:hover {
-                border: 2px solid #f5c518;
-            }
-            """
-        )
+
+        if can_fight:
+            self.setCursor(Qt.CursorShape.PointingHandCursor)
+            self.setStyleSheet(
+                """
+                QFrame#fightPokemonCard {
+                    border: 2px solid rgba(128, 128, 128, 0.25);
+                    border-radius: 8px;
+                }
+                QFrame#fightPokemonCard:hover {
+                    border: 2px solid #f5c518;
+                }
+                """
+            )
+        else:
+            self.setEnabled(False)
+            self.setStyleSheet(
+                """
+                QFrame#fightPokemonCard {
+                    border: 2px solid rgba(128, 128, 128, 0.18);
+                    border-radius: 8px;
+                    background-color: rgba(128, 128, 128, 0.12);
+                }
+                """
+            )
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 10, 8, 10)
@@ -76,7 +129,8 @@ class FightPokemonCard(QFrame):
 
         atk_label = QLabel(f"ATK. {pokemon.power}", self)
         atk_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        atk_label.setStyleSheet("font-size: 12px; font-weight: bold; color: #f97316;")
+        atk_color = "#f97316" if can_fight else "#6b7280"
+        atk_label.setStyleSheet(f"font-size: 12px; font-weight: bold; color: {atk_color};")
         layout.addWidget(atk_label)
 
         sprite_label = QLabel(self)
@@ -89,17 +143,23 @@ class FightPokemonCard(QFrame):
                 Qt.AspectRatioMode.KeepAspectRatio,
                 Qt.TransformationMode.FastTransformation,
             )
+            if not can_fight:
+                gray = pixmap.toImage().convertToFormat(QImage.Format.Format_Grayscale8)
+                pixmap = QPixmap.fromImage(gray)
             sprite_label.setPixmap(pixmap)
         layout.addWidget(sprite_label)
 
         name_label = QLabel(pokemon.name, self)
         name_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         name_label.setWordWrap(True)
-        name_label.setStyleSheet("font-size: 13px; font-weight: bold;")
+        name_style = "font-size: 13px; font-weight: bold;"
+        if not can_fight:
+            name_style += " color: #6b7280;"
+        name_label.setStyleSheet(name_style)
         layout.addWidget(name_label)
 
     def mousePressEvent(self, event: QMouseEvent) -> None:
-        if event.button() == Qt.MouseButton.LeftButton:
+        if self._can_fight and event.button() == Qt.MouseButton.LeftButton:
             self._on_click(self._pokemon)
         super().mousePressEvent(event)
 
@@ -146,6 +206,7 @@ class FightWindow(QDialog):
 
     def refresh(self) -> None:
         self._clear_layout(self._sections_layout)
+        player_atk = _get_active_pokemon_attack()
 
         grouped: dict[str, list[Pokemon]] = {}
         for pokemon in get_all_pokemon():
@@ -172,8 +233,10 @@ class FightWindow(QDialog):
             for index, pokemon in enumerate(sorted_pokes):
                 row = index // GRID_COLUMNS
                 col = index % GRID_COLUMNS
+                can_fight = player_atk >= pokemon.power
                 card = FightPokemonCard(
                     pokemon,
+                    can_fight,
                     self._on_pokemon_clicked,
                     self._sections_container,
                 )

@@ -226,6 +226,8 @@ class PokeDonsWindow(QMainWindow):
     def _on_battles_clicked(self) -> None:
         if self._fight_window is None:
             self._fight_window = FightWindow(self)
+        else:
+            self._fight_window.refresh()
         self._fight_window.show()
         self._fight_window.raise_()
         self._fight_window.activateWindow()
