@@ -47,6 +47,15 @@ BUFF_ICON_SIZE = 32
 PASSIVE_BUFF_ICONS: dict[str, str] = {
     "Amulet Coin": "equipment/Amulet Coin.png",
     "Lucky Egg": "equipment/Lucky Egg.png",
+    "Life Orb": "equipment/Life Orb.png",
+    "Soothe Bell": "equipment/Soothe Bell.png",
+    "Shell Bell": "equipment/Shell Bell.png",
+    "Quick Claw": "equipment/Quick Claw.png",
+    "Focus Sash": "equipment/Focus Sash.png",
+    "Leftovers": "equipment/Leftovers.png",
+    "Choice Band": "equipment/Choice Band.png",
+    "Choice Scarf": "equipment/Choice Scarf.png",
+    "Choice Specs": "equipment/Choice Specs.png",
 }
 
 
@@ -247,8 +256,20 @@ class PokeDonsWindow(QMainWindow):
                 }
                 """
             )
+            if buff_name in {"Amulet Coin", "Shell Bell"}:
+                unit = "карт"
+            elif buff_name in {
+                "Quick Claw",
+                "Focus Sash",
+                "Leftovers",
+                "Choice Band",
+                "Choice Scarf",
+            }:
+                unit = "боёв"
+            else:
+                unit = "раз"
             tooltip = (
-                f"{buff_name} (осталось {detail.strip()} карт)" if detail.strip() else buff_name
+                f"{buff_name} (осталось {detail.strip()} {unit})" if detail.strip() else buff_name
             )
             badge.setToolTip(tooltip)
 

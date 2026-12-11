@@ -7,10 +7,10 @@ from aqt import gui_hooks
 
 try:
     from ...database import add_coins, init_db
-    from .item_scripts import consume_amulet_coin_card
+    from .item_scripts import consume_amulet_coin_card, consume_shell_bell_card
 except ImportError:
     from database import add_coins, init_db
-    from scripts.code.item_scripts import consume_amulet_coin_card
+    from scripts.code.item_scripts import consume_amulet_coin_card, consume_shell_bell_card
 
 CARD_TYPE_NEW = 0
 CARD_TYPE_REV = 2
@@ -54,6 +54,8 @@ def register_review_rewards(
     def on_did_answer(reviewer: Any, card: Any, ease: int) -> None:
         card_type = _pending_card_types.pop(int(card.id), int(card.type))
         multiplier = consume_amulet_coin_card()
+        if int(ease) > EASE_AGAIN:
+            consume_shell_bell_card()
         reward = calculate_reward(card_type, int(ease)) * multiplier
         if reward <= 0:
             return

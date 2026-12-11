@@ -2,11 +2,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-try:
-    from .item_scripts.lucky_egg import LUCKY_EGG_XP_MULTIPLIER, has_lucky_egg
-except ImportError:
-    from scripts.code.item_scripts.lucky_egg import LUCKY_EGG_XP_MULTIPLIER, has_lucky_egg
-
 MIN_LEVEL = 1
 MAX_LEVEL = 99
 
@@ -49,8 +44,14 @@ def apply_xp(
         )
 
     effective_xp = max(0, gained_xp)
-    if has_lucky_egg(buffs):
-        effective_xp = round(effective_xp * LUCKY_EGG_XP_MULTIPLIER)
+    if buffs:
+        try:
+            from .item_scripts.lucky_egg import LUCKY_EGG_XP_MULTIPLIER, has_lucky_egg
+        except ImportError:
+            from scripts.code.item_scripts.lucky_egg import LUCKY_EGG_XP_MULTIPLIER, has_lucky_egg
+
+        if has_lucky_egg(buffs):
+            effective_xp = round(effective_xp * LUCKY_EGG_XP_MULTIPLIER)
 
     new_level = start_level
     xp = max(0, current_xp) + effective_xp

@@ -12,6 +12,11 @@ try:
         remove_inventory_item,
         update_owned_pokemon_friendship,
     )
+    from .soothe_bell import (
+        SOOTHE_BELL_FRIENDSHIP_MULTIPLIER,
+        consume_soothe_bell_use,
+        has_soothe_bell,
+    )
 except ImportError:
     from database import (
         InventoryItem,
@@ -21,6 +26,11 @@ except ImportError:
         get_player,
         remove_inventory_item,
         update_owned_pokemon_friendship,
+    )
+    from scripts.code.item_scripts.soothe_bell import (
+        SOOTHE_BELL_FRIENDSHIP_MULTIPLIER,
+        consume_soothe_bell_use,
+        has_soothe_bell,
     )
 
 MIN_FRIENDSHIP_LEVEL = 0
@@ -128,26 +138,34 @@ def use_friendship_fruit(
             pokemon_name=owned.name,
         )
 
+    bell_active = has_soothe_bell(owned.buffs)
+    gained_xp = (
+        round(FRUIT_FRIENDSHIP_XP * SOOTHE_BELL_FRIENDSHIP_MULTIPLIER)
+        if bell_active
+        else FRUIT_FRIENDSHIP_XP
+    )
     progress = apply_friendship_xp(
         owned.friendship_level,
         owned.friendship_xp,
-        FRUIT_FRIENDSHIP_XP,
+        gained_xp,
     )
     update_owned_pokemon_friendship(
         owned.pokemon_id,
         progress.new_level,
         progress.xp,
     )
+    if bell_active:
+        consume_soothe_bell_use(owned.pokemon_id, owned.buffs)
 
     if progress.levels_gained > 0:
         msg = (
-            f"{owned.name} получил +{FRUIT_FRIENDSHIP_XP} опыта дружбы! "
+            f"{owned.name} получил +{gained_xp} опыта дружбы! "
             f"Уровень дружбы: {progress.old_level} → {progress.new_level}."
         )
     else:
         needed = friendship_xp_required_for_next_level(progress.new_level)
         msg = (
-            f"{owned.name} получил +{FRUIT_FRIENDSHIP_XP} опыта дружбы "
+            f"{owned.name} получил +{gained_xp} опыта дружбы "
             f"(ур. {progress.new_level}, {progress.xp}/{needed} XP)."
         )
 
@@ -158,5 +176,5 @@ def use_friendship_fruit(
         old_level=progress.old_level,
         new_level=progress.new_level,
         friendship_xp=progress.xp,
-        gained_xp=FRUIT_FRIENDSHIP_XP,
+        gained_xp=gained_xp,
     )

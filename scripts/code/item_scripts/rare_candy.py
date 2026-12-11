@@ -20,6 +20,11 @@ try:
         apply_friendship_xp,
         friendship_xp_required_for_next_level,
     )
+    from .soothe_bell import (
+        SOOTHE_BELL_FRIENDSHIP_MULTIPLIER,
+        consume_soothe_bell_use,
+        has_soothe_bell,
+    )
 except ImportError:
     from database import (
         InventoryItem,
@@ -36,6 +41,11 @@ except ImportError:
         MAX_FRIENDSHIP_LEVEL,
         apply_friendship_xp,
         friendship_xp_required_for_next_level,
+    )
+    from scripts.code.item_scripts.soothe_bell import (
+        SOOTHE_BELL_FRIENDSHIP_MULTIPLIER,
+        consume_soothe_bell_use,
+        has_soothe_bell,
     )
     from scripts.code.xp_progression import MAX_LEVEL
 
@@ -134,7 +144,13 @@ def use_rare_candy(
             gained_friendship_xp=0,
         )
 
-    gained_friendship_xp = required_candies * RARE_CANDY_FRIENDSHIP_XP_PER_CANDY
+    bell_active = has_soothe_bell(owned.buffs)
+    base_friendship_xp = required_candies * RARE_CANDY_FRIENDSHIP_XP_PER_CANDY
+    gained_friendship_xp = (
+        round(base_friendship_xp * SOOTHE_BELL_FRIENDSHIP_MULTIPLIER)
+        if bell_active
+        else base_friendship_xp
+    )
     friendship_progress = apply_friendship_xp(
         owned.friendship_level,
         owned.friendship_xp,
@@ -145,6 +161,8 @@ def use_rare_candy(
         friendship_progress.new_level,
         friendship_progress.xp,
     )
+    if bell_active:
+        consume_soothe_bell_use(owned.pokemon_id, owned.buffs)
 
     if friendship_progress.levels_gained > 0:
         friendship_text = (

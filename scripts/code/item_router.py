@@ -9,16 +9,30 @@ try:
     from ..windows.choose_window import ChoosePokemonEntry, ChooseWindow
     from .item_scripts import (
         AMULET_COIN_ITEM_NAME,
+        EXP_SHARE_ITEM_NAME,
+        LIFE_ORB_ITEM_NAME,
         LUCKY_EGG_ITEM_NAME,
+        PASSIVE_ITEM_SPECS,
+        QUICK_CLAW_ITEM_NAME,
+        SHELL_BELL_ITEM_NAME,
+        SOOTHE_BELL_ITEM_NAME,
+        get_exp_share_candidates,
+        get_exp_share_source,
         get_fruit_candidates,
         get_medicine_candidates,
         get_rare_candy_candidates,
         get_supplement_candidates,
         use_amulet_coin,
+        use_exp_share,
         use_friendship_fruit,
+        use_life_orb,
         use_lucky_egg,
         use_medicine,
+        use_passive_item,
+        use_quick_claw,
         use_rare_candy,
+        use_shell_bell,
+        use_soothe_bell,
         use_supplement,
     )
     from .use_item import use_evolution_stone_item, use_pokeball_item, use_tm_item
@@ -26,16 +40,30 @@ except ImportError:
     from database import InventoryItem, OwnedPokemon, get_item_category
     from scripts.code.item_scripts import (
         AMULET_COIN_ITEM_NAME,
+        EXP_SHARE_ITEM_NAME,
+        LIFE_ORB_ITEM_NAME,
         LUCKY_EGG_ITEM_NAME,
+        PASSIVE_ITEM_SPECS,
+        QUICK_CLAW_ITEM_NAME,
+        SHELL_BELL_ITEM_NAME,
+        SOOTHE_BELL_ITEM_NAME,
+        get_exp_share_candidates,
+        get_exp_share_source,
         get_fruit_candidates,
         get_medicine_candidates,
         get_rare_candy_candidates,
         get_supplement_candidates,
         use_amulet_coin,
+        use_exp_share,
         use_friendship_fruit,
+        use_life_orb,
         use_lucky_egg,
         use_medicine,
+        use_passive_item,
+        use_quick_claw,
         use_rare_candy,
+        use_shell_bell,
+        use_soothe_bell,
         use_supplement,
     )
     from scripts.code.use_item import use_evolution_stone_item, use_pokeball_item, use_tm_item
@@ -153,6 +181,67 @@ def route_item_use(
                     item.item_name,
                     result.message,
                     QMessageBox.StandardButton.Ok,
+                )
+            elif item.item_name == LIFE_ORB_ITEM_NAME:
+                result = use_life_orb(item)
+                QMessageBox.information(
+                    parent,
+                    item.item_name,
+                    result.message,
+                    QMessageBox.StandardButton.Ok,
+                )
+            elif item.item_name == SOOTHE_BELL_ITEM_NAME:
+                result = use_soothe_bell(item)
+                QMessageBox.information(
+                    parent,
+                    item.item_name,
+                    result.message,
+                    QMessageBox.StandardButton.Ok,
+                )
+            elif item.item_name == SHELL_BELL_ITEM_NAME:
+                result = use_shell_bell(item)
+                QMessageBox.information(
+                    parent,
+                    item.item_name,
+                    result.message,
+                    QMessageBox.StandardButton.Ok,
+                )
+            elif item.item_name == QUICK_CLAW_ITEM_NAME:
+                result = use_quick_claw(item)
+                QMessageBox.information(
+                    parent,
+                    item.item_name,
+                    result.message,
+                    QMessageBox.StandardButton.Ok,
+                )
+            elif item.item_name in PASSIVE_ITEM_SPECS:
+                result = use_passive_item(item)
+                QMessageBox.information(
+                    parent,
+                    item.item_name,
+                    result.message,
+                    QMessageBox.StandardButton.Ok,
+                )
+            elif item.item_name == EXP_SHARE_ITEM_NAME:
+                source = get_exp_share_source()
+                if source is None:
+                    QMessageBox.information(
+                        parent,
+                        item.item_name,
+                        "Нельзя применить к этому покемону: недостаточно опыта.",
+                        QMessageBox.StandardButton.Ok,
+                    )
+                    return None
+                return _open_choose_for_owned(
+                    item=item,
+                    candidates=get_exp_share_candidates(),
+                    empty_message="Нет подходящих покемонов для переноса опыта",
+                    apply_fn=lambda owned: (
+                        (res := use_exp_share(item, target_pokemon=owned)).success,
+                        res.message,
+                    ),
+                    tooltip_fn=lambda owned: f"Ур. {owned.level} (+{source.xp} XP)",
+                    parent=parent,
                 )
             return None
         case "medicine":

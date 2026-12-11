@@ -16,6 +16,21 @@ try:
         update_owned_pokemon_hp,
         update_pokemon_power,
     )
+    from .item_scripts.passive_items import (
+        CHOICE_BAND_ITEM_NAME,
+        CHOICE_SCARF_ITEM_NAME,
+        CHOICE_SCARF_LOOT_MULTIPLIER,
+        FOCUS_SASH_ITEM_NAME,
+        LEFTOVERS_HEAL_RATIO,
+        LEFTOVERS_ITEM_NAME,
+        get_timed_buff_remaining,
+        set_timed_buff_remaining,
+    )
+    from .item_scripts.quick_claw import (
+        QUICK_CLAW_DODGE_CHANCE,
+        get_quick_claw_remaining,
+        set_quick_claw_remaining,
+    )
     from .power_calculation import MAX_ACTIVE_SKILLS, calculate_pokemon_power
     from .skill_xp_progression import skill_total_xp
 except ImportError:
@@ -30,6 +45,21 @@ except ImportError:
         update_owned_pokemon_buffs,
         update_owned_pokemon_hp,
         update_pokemon_power,
+    )
+    from scripts.code.item_scripts.passive_items import (
+        CHOICE_BAND_ITEM_NAME,
+        CHOICE_SCARF_ITEM_NAME,
+        CHOICE_SCARF_LOOT_MULTIPLIER,
+        FOCUS_SASH_ITEM_NAME,
+        LEFTOVERS_HEAL_RATIO,
+        LEFTOVERS_ITEM_NAME,
+        get_timed_buff_remaining,
+        set_timed_buff_remaining,
+    )
+    from scripts.code.item_scripts.quick_claw import (
+        QUICK_CLAW_DODGE_CHANCE,
+        get_quick_claw_remaining,
+        set_quick_claw_remaining,
     )
     from scripts.code.power_calculation import MAX_ACTIVE_SKILLS, calculate_pokemon_power
     from scripts.code.skill_xp_progression import skill_total_xp
@@ -155,6 +185,7 @@ def attack_pokemon(pokemon: Pokemon) -> FightResult:
     hp_lost = 0
     remaining_hp = 0
     debuff_applied = ""
+    loot_multiplier = 1.0
     player = get_player()
     owned = get_owned_pokemon_by_name(player.active_pokemon)
     if owned is not None:
@@ -176,20 +207,58 @@ def attack_pokemon(pokemon: Pokemon) -> FightResult:
             stage=stage,
             buffs=owned.buffs,
         )
-        hp_lost = calculate_fight_hp_loss(owned.max_hp, player_attack, old_power)
+
+        quick_claw_left = get_quick_claw_remaining(owned.buffs)
+        focus_sash_left = get_timed_buff_remaining(owned.buffs, FOCUS_SASH_ITEM_NAME)
+        leftovers_left = get_timed_buff_remaining(owned.buffs, LEFTOVERS_ITEM_NAME)
+        choice_band_left = get_timed_buff_remaining(owned.buffs, CHOICE_BAND_ITEM_NAME)
+        choice_scarf_left = get_timed_buff_remaining(owned.buffs, CHOICE_SCARF_ITEM_NAME)
+
+        if choice_scarf_left > 0:
+            loot_multiplier = CHOICE_SCARF_LOOT_MULTIPLIER
+
+        if quick_claw_left > 0 and random.random() < QUICK_CLAW_DODGE_CHANCE:
+            hp_lost = 0
+        else:
+            hp_lost = calculate_fight_hp_loss(owned.max_hp, player_attack, old_power)
         remaining_hp = max(0, owned.hp - hp_lost)
-        if hp_lost > 0:
+
+        if leftovers_left > 0 and remaining_hp < owned.max_hp:
+            heal_amount = max(1, round(owned.max_hp * LEFTOVERS_HEAL_RATIO))
+            remaining_hp = min(owned.max_hp, remaining_hp + heal_amount)
+
+        if remaining_hp != owned.hp:
             update_owned_pokemon_hp(owned.pokemon_id, remaining_hp)
 
         non_combat_buffs = [
             part.strip()
             for part in owned.buffs.split(",")
-            if part.strip() and not part.strip().startswith(("+", "-"))
+            if part.strip()
+            and not part.strip().startswith(("+", "-"))
+            and part.strip() != "Life Orb"
         ]
-        if random.random() < DEBUFF_CHANCE:
+        if focus_sash_left <= 0 and random.random() < DEBUFF_CHANCE:
             debuff_applied = random.choice(FIGHT_DEBUFFS)
             non_combat_buffs.append(debuff_applied)
         new_buffs_str = ", ".join(non_combat_buffs)
+        if quick_claw_left > 0:
+            new_buffs_str = set_quick_claw_remaining(new_buffs_str, quick_claw_left - 1)
+        if focus_sash_left > 0:
+            new_buffs_str = set_timed_buff_remaining(
+                new_buffs_str, FOCUS_SASH_ITEM_NAME, focus_sash_left - 1
+            )
+        if leftovers_left > 0:
+            new_buffs_str = set_timed_buff_remaining(
+                new_buffs_str, LEFTOVERS_ITEM_NAME, leftovers_left - 1
+            )
+        if choice_band_left > 0:
+            new_buffs_str = set_timed_buff_remaining(
+                new_buffs_str, CHOICE_BAND_ITEM_NAME, choice_band_left - 1
+            )
+        if choice_scarf_left > 0:
+            new_buffs_str = set_timed_buff_remaining(
+                new_buffs_str, CHOICE_SCARF_ITEM_NAME, choice_scarf_left - 1
+            )
         if new_buffs_str != owned.buffs:
             if new_buffs_str:
                 update_owned_pokemon_buffs(owned.pokemon_id, new_buffs_str)
@@ -197,6 +266,15 @@ def attack_pokemon(pokemon: Pokemon) -> FightResult:
                 clear_owned_pokemon_buffs(owned.pokemon_id)
 
     rewards = roll_fight_rewards(pokemon.rarity)
+    if loot_multiplier > 1.0:
+        rewards = [
+            FightReward(
+                item_name=r.item_name,
+                quantity=max(r.quantity + 1, round(r.quantity * loot_multiplier)),
+                asset_path=r.asset_path,
+            )
+            for r in rewards
+        ]
     for reward in rewards:
         add_inventory_item(
             item_name=reward.item_name,

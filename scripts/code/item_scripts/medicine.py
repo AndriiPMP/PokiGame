@@ -13,7 +13,6 @@ try:
         update_owned_pokemon_buffs,
         update_owned_pokemon_hp,
     )
-    from ..fight import has_negative_buff
 except ImportError:
     from database import (
         InventoryItem,
@@ -25,7 +24,10 @@ except ImportError:
         update_owned_pokemon_buffs,
         update_owned_pokemon_hp,
     )
-    from scripts.code.fight import has_negative_buff
+
+
+def _has_negative_buff(buffs: str) -> bool:
+    return any(part.strip().startswith("-") for part in buffs.split(",") if part.strip())
 
 
 @dataclass(frozen=True)
@@ -69,7 +71,7 @@ def _can_use_medicine_on(spec: MedicineSpec, owned: OwnedPokemon) -> bool:
     needs_hp = (spec.heal_amount > 0 or spec.full_heal_hp or spec.heal_ratio > 0) and (
         owned.hp < owned.max_hp
     )
-    needs_cleanse = spec.clears_debuffs and has_negative_buff(owned.buffs)
+    needs_cleanse = spec.clears_debuffs and _has_negative_buff(owned.buffs)
     return needs_hp or needs_cleanse
 
 
@@ -131,7 +133,7 @@ def use_medicine(
         update_owned_pokemon_hp(owned.pokemon_id, new_hp)
 
     debuffs_cleared = False
-    if spec.clears_debuffs and has_negative_buff(owned.buffs):
+    if spec.clears_debuffs and _has_negative_buff(owned.buffs):
         remaining_buffs = [
             part.strip()
             for part in owned.buffs.split(",")

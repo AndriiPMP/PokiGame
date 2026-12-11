@@ -11,12 +11,19 @@ try:
         get_owned_pokemon_by_name,
         remove_inventory_item,
         update_owned_pokemon_ability_progress,
+        update_owned_pokemon_buffs,
         update_owned_pokemon_progress,
     )
     from ..windows.choose_window import ChoosePokemonEntry, ChooseWindow
     from ..windows.get_pokemons import GetWindow, OpenedPokemonEntry
     from .evolution import apply_evolution_stone, get_evolution_candidates
-    from .item_scripts.lucky_egg import has_lucky_egg
+    from .item_scripts.lucky_egg import consume_lucky_egg_use, has_lucky_egg
+    from .item_scripts.passive_items import (
+        CHOICE_SPECS_ITEM_NAME,
+        CHOICE_SPECS_SKILL_XP_MULTIPLIER,
+        get_timed_buff_remaining,
+        set_timed_buff_remaining,
+    )
     from .pokeball_drop import roll_pokeball_drops
     from .skill_xp_progression import apply_skill_xp, skill_xp_required_for_next_level
     from .tm_drop import roll_tm_skill_drop
@@ -30,10 +37,17 @@ except ImportError:
         get_owned_pokemon_by_name,
         remove_inventory_item,
         update_owned_pokemon_ability_progress,
+        update_owned_pokemon_buffs,
         update_owned_pokemon_progress,
     )
     from scripts.code.evolution import apply_evolution_stone, get_evolution_candidates
-    from scripts.code.item_scripts.lucky_egg import has_lucky_egg
+    from scripts.code.item_scripts.lucky_egg import consume_lucky_egg_use, has_lucky_egg
+    from scripts.code.item_scripts.passive_items import (
+        CHOICE_SPECS_ITEM_NAME,
+        CHOICE_SPECS_SKILL_XP_MULTIPLIER,
+        get_timed_buff_remaining,
+        set_timed_buff_remaining,
+    )
     from scripts.code.pokeball_drop import roll_pokeball_drops
     from scripts.code.skill_xp_progression import apply_skill_xp, skill_xp_required_for_next_level
     from scripts.code.tm_drop import roll_tm_skill_drop
@@ -87,6 +101,7 @@ def _open_pokeball(item: InventoryItem) -> list[OpenedPokemonEntry]:
         else:
             needed = xp_required_for_next_level(existing.level)
             xp_percent = max(1, round((drop.gained_xp / needed) * 100)) if needed > 0 else 0
+            has_egg = has_lucky_egg(existing.buffs)
             result = apply_xp(
                 existing.level,
                 existing.xp,
@@ -98,11 +113,9 @@ def _open_pokeball(item: InventoryItem) -> list[OpenedPokemonEntry]:
                 result.new_level,
                 result.xp,
             )
-            badge_text = (
-                f"+{xp_percent}% XP ×1.5"
-                if xp_percent > 0 and has_lucky_egg(existing.buffs)
-                else ""
-            )
+            if has_egg:
+                consume_lucky_egg_use(existing.pokemon_id, existing.buffs)
+            badge_text = f"+{xp_percent}% XP ×1.5" if xp_percent > 0 and has_egg else ""
             entries.append(
                 OpenedPokemonEntry(
                     pokemon=drop.pokemon,
@@ -149,10 +162,16 @@ def _use_tm(item: InventoryItem) -> list[OpenedPokemonEntry]:
         ]
 
     needed = skill_xp_required_for_next_level(existing.level)
+    specs_left = get_timed_buff_remaining(drop.owned_pokemon.buffs, CHOICE_SPECS_ITEM_NAME)
+    effective_skill_xp = (
+        round(drop.gained_xp * CHOICE_SPECS_SKILL_XP_MULTIPLIER)
+        if specs_left > 0
+        else drop.gained_xp
+    )
     result = apply_skill_xp(
         existing.level,
         existing.xp,
-        drop.gained_xp,
+        effective_skill_xp,
         pokemon_level=drop.owned_pokemon.level,
     )
     update_owned_pokemon_ability_progress(
@@ -161,8 +180,19 @@ def _use_tm(item: InventoryItem) -> list[OpenedPokemonEntry]:
         result.new_level,
         result.xp,
     )
+    if specs_left > 0:
+        updated_buffs = set_timed_buff_remaining(
+            drop.owned_pokemon.buffs,
+            CHOICE_SPECS_ITEM_NAME,
+            specs_left - 1,
+        )
+        update_owned_pokemon_buffs(drop.owned_pokemon.pokemon_id, updated_buffs)
+
     xp_percent = max(1, round((drop.gained_xp / needed) * 100)) if needed > 0 else 0
-    badge_text = f"+{drop.gained_xp} XP" if needed > 0 else f"Lv. {result.new_level} MAX"
+    if needed > 0:
+        badge_text = f"+{drop.gained_xp} XP ×1.5" if specs_left > 0 else f"+{drop.gained_xp} XP"
+    else:
+        badge_text = f"Lv. {result.new_level} MAX"
     return [
         OpenedPokemonEntry(
             pokemon=drop.pokemon,

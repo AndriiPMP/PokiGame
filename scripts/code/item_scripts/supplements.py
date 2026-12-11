@@ -19,6 +19,11 @@ try:
         apply_friendship_xp,
         friendship_xp_required_for_next_level,
     )
+    from .soothe_bell import (
+        SOOTHE_BELL_FRIENDSHIP_MULTIPLIER,
+        consume_soothe_bell_use,
+        has_soothe_bell,
+    )
 except ImportError:
     from database import (
         InventoryItem,
@@ -35,6 +40,11 @@ except ImportError:
         MAX_FRIENDSHIP_LEVEL,
         apply_friendship_xp,
         friendship_xp_required_for_next_level,
+    )
+    from scripts.code.item_scripts.soothe_bell import (
+        SOOTHE_BELL_FRIENDSHIP_MULTIPLIER,
+        consume_soothe_bell_use,
+        has_soothe_bell,
     )
 
 SUPPLEMENT_FRIENDSHIP_XP = FRUIT_FRIENDSHIP_XP + 5
@@ -107,7 +117,8 @@ def use_supplement(
         )
 
     existing_buffs.append(buff_name)
-    update_owned_pokemon_buffs(owned.pokemon_id, ", ".join(existing_buffs))
+    updated_buffs = ", ".join(existing_buffs)
+    update_owned_pokemon_buffs(owned.pokemon_id, updated_buffs)
 
     if owned.friendship_level >= MAX_FRIENDSHIP_LEVEL:
         return SupplementUseResult(
@@ -124,26 +135,34 @@ def use_supplement(
             gained_xp=0,
         )
 
+    bell_active = has_soothe_bell(updated_buffs)
+    gained_xp = (
+        round(SUPPLEMENT_FRIENDSHIP_XP * SOOTHE_BELL_FRIENDSHIP_MULTIPLIER)
+        if bell_active
+        else SUPPLEMENT_FRIENDSHIP_XP
+    )
     progress = apply_friendship_xp(
         owned.friendship_level,
         owned.friendship_xp,
-        SUPPLEMENT_FRIENDSHIP_XP,
+        gained_xp,
     )
     update_owned_pokemon_friendship(
         owned.pokemon_id,
         progress.new_level,
         progress.xp,
     )
+    if bell_active:
+        consume_soothe_bell_use(owned.pokemon_id, updated_buffs)
 
     if progress.levels_gained > 0:
         msg = (
-            f"{owned.name} получил баф {buff_name} и +{SUPPLEMENT_FRIENDSHIP_XP} опыта дружбы! "
+            f"{owned.name} получил баф {buff_name} и +{gained_xp} опыта дружбы! "
             f"Уровень дружбы: {progress.old_level} → {progress.new_level}."
         )
     else:
         needed = friendship_xp_required_for_next_level(progress.new_level)
         msg = (
-            f"{owned.name} получил баф {buff_name} и +{SUPPLEMENT_FRIENDSHIP_XP} опыта дружбы "
+            f"{owned.name} получил баф {buff_name} и +{gained_xp} опыта дружбы "
             f"(ур. {progress.new_level}, {progress.xp}/{needed} XP)."
         )
 
@@ -155,5 +174,5 @@ def use_supplement(
         old_level=progress.old_level,
         new_level=progress.new_level,
         friendship_xp=progress.xp,
-        gained_xp=SUPPLEMENT_FRIENDSHIP_XP,
+        gained_xp=gained_xp,
     )

@@ -4,10 +4,22 @@ from dataclasses import dataclass
 
 try:
     from .hp_progression import calculate_max_hp, get_evolution_stage_multiplier
+    from .item_scripts.life_orb import LIFE_ORB_ATTACK_MULTIPLIER, has_life_orb
+    from .item_scripts.passive_items import (
+        CHOICE_BAND_ATTACK_MULTIPLIER,
+        CHOICE_BAND_ITEM_NAME,
+        has_timed_buff,
+    )
     from .skill_xp_progression import MAX_SKILL_TOTAL_XP
     from .xp_progression import MAX_LEVEL
 except ImportError:
     from scripts.code.hp_progression import calculate_max_hp, get_evolution_stage_multiplier
+    from scripts.code.item_scripts.life_orb import LIFE_ORB_ATTACK_MULTIPLIER, has_life_orb
+    from scripts.code.item_scripts.passive_items import (
+        CHOICE_BAND_ATTACK_MULTIPLIER,
+        CHOICE_BAND_ITEM_NAME,
+        has_timed_buff,
+    )
     from scripts.code.skill_xp_progression import MAX_SKILL_TOTAL_XP
     from scripts.code.xp_progression import MAX_LEVEL
 
@@ -63,6 +75,10 @@ def calculate_pokemon_power_breakdown(
     stage_multiplier = get_evolution_stage_multiplier(stage)
     buff_count = count_buffs(buffs)
     buff_multiplier = BUFF_POWER_MULTIPLIER**buff_count
+    if isinstance(buffs, str) and has_life_orb(buffs):
+        buff_multiplier *= LIFE_ORB_ATTACK_MULTIPLIER
+    if isinstance(buffs, str) and has_timed_buff(buffs, CHOICE_BAND_ITEM_NAME):
+        buff_multiplier *= CHOICE_BAND_ATTACK_MULTIPLIER
     power = max(
         1,
         round(safe_hp * count_multiplier * xp_multiplier * stage_multiplier * buff_multiplier),
