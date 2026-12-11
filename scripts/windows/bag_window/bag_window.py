@@ -18,10 +18,10 @@ from aqt.qt import (
 
 try:
     from ....database import InventoryItem, get_inventory, init_db
-    from ...code import use_bag_item
+    from ...code import route_item_use
 except ImportError:
     from database import InventoryItem, get_inventory, init_db
-    from scripts.code import use_bag_item
+    from scripts.code import route_item_use
 
 ADDON_ROOT = Path(__file__).resolve().parents[3]
 ASSETS_DIR = ADDON_ROOT / "assets"
@@ -127,13 +127,13 @@ class BagWindow(QDialog):
         layout.addWidget(self._scroll_area)
 
     def _handle_use(self, item: InventoryItem) -> None:
-        window = use_bag_item(item, parent=self)
+        window = route_item_use(item, parent=self)
         if window is not None:
             self._active_child_window = window
             window.accepted.connect(self._on_child_accepted)
-            self.refresh()
-            if self._on_item_used is not None:
-                self._on_item_used()
+        self.refresh()
+        if self._on_item_used is not None:
+            self._on_item_used()
 
     def _on_child_accepted(self) -> None:
         self.refresh()

@@ -3,9 +3,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 try:
-    from ...database import ShopItem, add_coins, add_inventory_item, get_coins
+    from ...database import ShopItem, add_coins, add_inventory_item, get_coins, get_item_category
 except ImportError:
-    from database import ShopItem, add_coins, add_inventory_item, get_coins
+    from database import ShopItem, add_coins, add_inventory_item, get_coins, get_item_category
 
 
 @dataclass
@@ -33,7 +33,7 @@ def buy_shop_item(item: ShopItem) -> PurchaseResult:
         )
 
     remaining_coins = add_coins(-item.price)
-    category = item.asset_path.split("/", 1)[0] if "/" in item.asset_path else ""
+    category = get_item_category(item.name, item.asset_path)
     new_quantity = add_inventory_item(
         item_name=item.name,
         quantity=1,

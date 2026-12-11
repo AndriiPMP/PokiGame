@@ -52,6 +52,14 @@ def is_evolution_stone(item: InventoryItem) -> bool:
     return item.category == "stones" or item.asset_path.startswith("stones/")
 
 
+def is_fruit(item: InventoryItem) -> bool:
+    return item.category == "fruits"
+
+
+def is_supplement(item: InventoryItem) -> bool:
+    return item.category == "supplements"
+
+
 def _open_pokeball(item: InventoryItem) -> list[OpenedPokemonEntry]:
     drops = roll_pokeball_drops(item.item_name)
     if not drops:
@@ -155,53 +163,70 @@ def _use_tm(item: InventoryItem) -> list[OpenedPokemonEntry]:
     ]
 
 
+def use_pokeball_item(
+    item: InventoryItem,
+    parent: QWidget | None = None,
+) -> QDialog:
+    entries = _open_pokeball(item)
+    window = GetWindow(
+        pokeball_name=item.item_name,
+        entries=entries,
+        parent=parent,
+    )
+    window.show()
+    window.raise_()
+    window.activateWindow()
+    return window
+
+
+def use_tm_item(
+    item: InventoryItem,
+    parent: QWidget | None = None,
+) -> QDialog | None:
+    entries = _use_tm(item)
+    if not entries:
+        QMessageBox.information(
+            parent,
+            item.item_name,
+            "Нет доступных навыков",
+            QMessageBox.StandardButton.Ok,
+        )
+        return None
+    window = GetWindow(
+        pokeball_name=item.item_name,
+        entries=entries,
+        parent=parent,
+    )
+    window.show()
+    window.raise_()
+    window.activateWindow()
+    return window
+
+
+def use_evolution_stone_item(
+    item: InventoryItem,
+    parent: QWidget | None = None,
+) -> QDialog | None:
+    candidates = get_evolution_candidates(item.item_name)
+    if not candidates:
+        QMessageBox.information(
+            parent,
+            item.item_name,
+            "Нет доступных покемонов для эволюции",
+            QMessageBox.StandardButton.Ok,
+        )
+        return None
+    window = ChooseWindow(item=item, candidates=candidates, parent=parent)
+    window.show()
+    window.raise_()
+    window.activateWindow()
+    return window
+
+
 def use_bag_item(
     item: InventoryItem,
     parent: QWidget | None = None,
 ) -> QDialog | None:
-    if is_pokeball(item):
-        entries = _open_pokeball(item)
-        window = GetWindow(
-            pokeball_name=item.item_name,
-            entries=entries,
-            parent=parent,
-        )
-        window.show()
-        window.raise_()
-        window.activateWindow()
-        return window
-    if is_tm(item):
-        entries = _use_tm(item)
-        if not entries:
-            QMessageBox.information(
-                parent,
-                item.item_name,
-                "Нет доступных навыков",
-                QMessageBox.StandardButton.Ok,
-            )
-            return None
-        window = GetWindow(
-            pokeball_name=item.item_name,
-            entries=entries,
-            parent=parent,
-        )
-        window.show()
-        window.raise_()
-        window.activateWindow()
-        return window
-    if is_evolution_stone(item):
-        candidates = get_evolution_candidates(item.item_name)
-        if not candidates:
-            QMessageBox.information(
-                parent,
-                item.item_name,
-                "Нет доступных покемонов для эволюции",
-                QMessageBox.StandardButton.Ok,
-            )
-            return None
-        window = ChooseWindow(item=item, candidates=candidates, parent=parent)
-        window.show()
-        window.raise_()
-        window.activateWindow()
-        return window
-    return None
+    from .item_router import route_item_use
+
+    return route_item_use(item, parent=parent)

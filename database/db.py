@@ -239,6 +239,41 @@ POKEBALL_DESCRIPTIONS: dict[str, str] = {
 }
 
 
+FRUIT_ITEMS: frozenset[str] = frozenset(
+    {
+        "Pomeg Berry",
+        "Kelpsy Berry",
+        "Qualot Berry",
+        "Hondew Berry",
+        "Grepa Berry",
+        "Tamato Berry",
+    }
+)
+SUPPLEMENT_ITEMS: frozenset[str] = frozenset(
+    {
+        "HP Up",
+        "Protein",
+        "Iron",
+        "Calcium",
+        "Zinc",
+        "Carbos",
+    }
+)
+RARE_CANDY_ITEMS: frozenset[str] = frozenset({"Rare Candy"})
+
+
+def get_item_category(item_name: str, asset_path: str = "") -> str:
+    if item_name in FRUIT_ITEMS:
+        return "fruits"
+    if item_name in SUPPLEMENT_ITEMS:
+        return "supplements"
+    if item_name in RARE_CANDY_ITEMS:
+        return "rare_candy"
+    if "/" in asset_path:
+        return asset_path.split("/", 1)[0]
+    return ""
+
+
 def _connect() -> sqlite3.Connection:
     USER_FILES_DIR.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(DB_PATH)
@@ -465,6 +500,15 @@ def init_db() -> None:
             conn.execute("ALTER TABLE pokemon ADD COLUMN ability TEXT NOT NULL DEFAULT 'hit'")
         if "power" not in pokemon_cols:
             conn.execute("ALTER TABLE pokemon ADD COLUMN power REAL NOT NULL DEFAULT 0")
+
+        conn.executemany(
+            "UPDATE inventory SET category = ? WHERE item_name = ? AND category != ?",
+            [
+                *[("fruits", name, "fruits") for name in FRUIT_ITEMS],
+                *[("supplements", name, "supplements") for name in SUPPLEMENT_ITEMS],
+                *[("rare_candy", name, "rare_candy") for name in RARE_CANDY_ITEMS],
+            ],
+        )
 
         owned_cols = {
             row["name"] for row in conn.execute("PRAGMA table_info(owned_pokemon)").fetchall()
@@ -719,6 +763,22 @@ def update_owned_pokemon_progress(pokemon_id: int, level: int, xp: int) -> None:
             WHERE pokemon_id = ?
             """,
             (level, xp, pokemon_id),
+        )
+
+
+def update_owned_pokemon_friendship(
+    pokemon_id: int,
+    friendship_level: int,
+    friendship_xp: int,
+) -> None:
+    with _connect() as conn:
+        conn.execute(
+            """
+            UPDATE owned_pokemon
+            SET friendship_level = ?, friendship_xp = ?
+            WHERE pokemon_id = ?
+            """,
+            (friendship_level, friendship_xp, pokemon_id),
         )
 
 
