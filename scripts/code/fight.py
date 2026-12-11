@@ -4,9 +4,23 @@ import random
 from dataclasses import dataclass
 
 try:
-    from ...database import Pokemon, add_inventory_item, update_pokemon_power
+    from ...database import (
+        Pokemon,
+        add_inventory_item,
+        clear_owned_pokemon_buffs,
+        get_owned_pokemon_by_name,
+        get_player,
+        update_pokemon_power,
+    )
 except ImportError:
-    from database import Pokemon, add_inventory_item, update_pokemon_power
+    from database import (
+        Pokemon,
+        add_inventory_item,
+        clear_owned_pokemon_buffs,
+        get_owned_pokemon_by_name,
+        get_player,
+        update_pokemon_power,
+    )
 
 FIGHT_POWER_MULTIPLIER: float = 1.15
 
@@ -81,10 +95,15 @@ def roll_fight_rewards(rarity: str) -> list[FightReward]:
 
 
 def attack_pokemon(pokemon: Pokemon) -> FightResult:
-    """Attack a Pokémon: multiply its power by 1.15 and add rolled Pokéball rewards to inventory."""
+    """Attack a Pokémon: multiply its power by 1.15, clear active Pokémon buffs, and grant drops."""
     old_power = float(pokemon.power)
     new_power = round(old_power * FIGHT_POWER_MULTIPLIER, 4)
     update_pokemon_power(pokemon.id, new_power)
+
+    player = get_player()
+    owned = get_owned_pokemon_by_name(player.active_pokemon)
+    if owned is not None and owned.buffs:
+        clear_owned_pokemon_buffs(owned.pokemon_id)
 
     rewards = roll_fight_rewards(pokemon.rarity)
     for reward in rewards:

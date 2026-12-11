@@ -13,9 +13,9 @@ try:
         update_owned_pokemon_ability_progress,
         update_owned_pokemon_progress,
     )
-    from ..windows.choose_window import ChooseWindow
+    from ..windows.choose_window import ChoosePokemonEntry, ChooseWindow
     from ..windows.get_pokemons import GetWindow, OpenedPokemonEntry
-    from .evolution import get_evolution_candidates
+    from .evolution import apply_evolution_stone, get_evolution_candidates
     from .pokeball_drop import roll_pokeball_drops
     from .skill_xp_progression import apply_skill_xp, skill_xp_required_for_next_level
     from .tm_drop import roll_tm_skill_drop
@@ -31,12 +31,12 @@ except ImportError:
         update_owned_pokemon_ability_progress,
         update_owned_pokemon_progress,
     )
-    from scripts.code.evolution import get_evolution_candidates
+    from scripts.code.evolution import apply_evolution_stone, get_evolution_candidates
     from scripts.code.pokeball_drop import roll_pokeball_drops
     from scripts.code.skill_xp_progression import apply_skill_xp, skill_xp_required_for_next_level
     from scripts.code.tm_drop import roll_tm_skill_drop
     from scripts.code.xp_progression import apply_xp, xp_required_for_next_level
-    from scripts.windows.choose_window import ChooseWindow
+    from scripts.windows.choose_window import ChoosePokemonEntry, ChooseWindow
     from scripts.windows.get_pokemons import GetWindow, OpenedPokemonEntry
 
 
@@ -216,7 +216,27 @@ def use_evolution_stone_item(
             QMessageBox.StandardButton.Ok,
         )
         return None
-    window = ChooseWindow(item=item, candidates=candidates, parent=parent)
+    entries = [
+        ChoosePokemonEntry(
+            name=c.current_pokemon.name,
+            asset_path=c.current_pokemon.asset_path,
+            payload=c,
+            tooltip=f"{c.current_pokemon.name} → {c.target_pokemon.name}",
+        )
+        for c in candidates
+    ]
+
+    def _on_select(entry: ChoosePokemonEntry) -> tuple[bool, str]:
+        result = apply_evolution_stone(item, entry.payload)
+        return result.success, result.message
+
+    window = ChooseWindow(
+        title=f"PokeDons — {item.item_name}",
+        entries=entries,
+        on_select=_on_select,
+        empty_message="Нет доступных покемонов для эволюции",
+        parent=parent,
+    )
     window.show()
     window.raise_()
     window.activateWindow()

@@ -787,6 +787,18 @@ def update_owned_pokemon_friendship(
         )
 
 
+def update_owned_pokemon_buffs(pokemon_id: int, buffs: str) -> None:
+    with _connect() as conn:
+        conn.execute(
+            "UPDATE owned_pokemon SET buffs = ? WHERE pokemon_id = ?",
+            (buffs, pokemon_id),
+        )
+
+
+def clear_owned_pokemon_buffs(pokemon_id: int) -> None:
+    update_owned_pokemon_buffs(pokemon_id, "")
+
+
 def add_owned_pokemon(name: str) -> bool:
     with _connect() as conn:
         pokemon_row = conn.execute(

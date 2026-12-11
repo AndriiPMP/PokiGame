@@ -3,9 +3,27 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 try:
-    from ...database import OwnedPokemon, Pokemon, get_all_pokemon, get_owned_pokemon
+    from ...database import (
+        InventoryItem,
+        OwnedPokemon,
+        Pokemon,
+        evolve_owned_pokemon,
+        get_all_pokemon,
+        get_owned_pokemon,
+        has_pokemon,
+        remove_inventory_item,
+    )
 except ImportError:
-    from database import OwnedPokemon, Pokemon, get_all_pokemon, get_owned_pokemon
+    from database import (
+        InventoryItem,
+        OwnedPokemon,
+        Pokemon,
+        evolve_owned_pokemon,
+        get_all_pokemon,
+        get_owned_pokemon,
+        has_pokemon,
+        remove_inventory_item,
+    )
 
 REQUIRED_FRIENDSHIP_BY_STAGE: dict[int, int] = {
     1: 10,
@@ -31,6 +49,12 @@ class EvolutionCandidate:
     owned_pokemon: OwnedPokemon
     current_pokemon: Pokemon
     target_pokemon: Pokemon
+
+
+@dataclass(frozen=True)
+class EvolutionUseResult:
+    success: bool
+    message: str
 
 
 def required_friendship_for_evolution(current_stage: int) -> int:
@@ -83,3 +107,37 @@ def get_evolution_candidates(stone_name: str) -> list[EvolutionCandidate]:
         )
 
     return candidates
+
+
+def apply_evolution_stone(
+    item: InventoryItem,
+    candidate: EvolutionCandidate,
+) -> EvolutionUseResult:
+    """Apply an evolution stone to `candidate` and evolve it in the database."""
+    if has_pokemon(candidate.target_pokemon.name):
+        return EvolutionUseResult(
+            success=False,
+            message="Данный покемон уже имеется",
+        )
+
+    if not remove_inventory_item(item.item_name, 1):
+        return EvolutionUseResult(
+            success=False,
+            message=f"Предмет {item.item_name} закончился в рюкзаке.",
+        )
+
+    if not evolve_owned_pokemon(
+        candidate.owned_pokemon.id,
+        candidate.target_pokemon.name,
+    ):
+        return EvolutionUseResult(
+            success=False,
+            message="Не удалось выполнить эволюцию.",
+        )
+
+    return EvolutionUseResult(
+        success=True,
+        message=(
+            f"{candidate.current_pokemon.name} эволюционировал в {candidate.target_pokemon.name}!"
+        ),
+    )

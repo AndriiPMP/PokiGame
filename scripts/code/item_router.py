@@ -1,15 +1,76 @@
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from aqt.qt import QDialog, QMessageBox, QWidget
 
 try:
-    from ...database import InventoryItem, get_item_category
-    from .item_scripts import use_friendship_fruit, use_supplement
+    from ...database import InventoryItem, OwnedPokemon, get_item_category
+    from ..windows.choose_window import ChoosePokemonEntry, ChooseWindow
+    from .item_scripts import (
+        get_fruit_candidates,
+        get_rare_candy_candidates,
+        get_supplement_candidates,
+        use_friendship_fruit,
+        use_rare_candy,
+        use_supplement,
+    )
     from .use_item import use_evolution_stone_item, use_pokeball_item, use_tm_item
 except ImportError:
-    from database import InventoryItem, get_item_category
-    from scripts.code.item_scripts import use_friendship_fruit, use_supplement
+    from database import InventoryItem, OwnedPokemon, get_item_category
+    from scripts.code.item_scripts import (
+        get_fruit_candidates,
+        get_rare_candy_candidates,
+        get_supplement_candidates,
+        use_friendship_fruit,
+        use_rare_candy,
+        use_supplement,
+    )
     from scripts.code.use_item import use_evolution_stone_item, use_pokeball_item, use_tm_item
+    from scripts.windows.choose_window import ChoosePokemonEntry, ChooseWindow
+
+
+def _open_choose_for_owned(
+    item: InventoryItem,
+    candidates: list[OwnedPokemon],
+    empty_message: str,
+    apply_fn: Callable[[OwnedPokemon], tuple[bool, str]],
+    tooltip_fn: Callable[[OwnedPokemon], str] | None = None,
+    parent: QWidget | None = None,
+) -> QDialog | None:
+    if not candidates:
+        QMessageBox.information(
+            parent,
+            item.item_name,
+            empty_message,
+            QMessageBox.StandardButton.Ok,
+        )
+        return None
+
+    entries = [
+        ChoosePokemonEntry(
+            name=owned.name,
+            asset_path=owned.asset_path,
+            payload=owned,
+            tooltip=tooltip_fn(owned) if tooltip_fn is not None else "",
+        )
+        for owned in candidates
+    ]
+
+    def _on_select(entry: ChoosePokemonEntry) -> tuple[bool, str]:
+        return apply_fn(entry.payload)
+
+    window = ChooseWindow(
+        title=f"PokeDons — {item.item_name}",
+        entries=entries,
+        on_select=_on_select,
+        empty_message=empty_message,
+        parent=parent,
+    )
+    window.show()
+    window.raise_()
+    window.activateWindow()
+    return window
 
 
 def route_item_use(
@@ -27,25 +88,43 @@ def route_item_use(
         case "stones":
             return use_evolution_stone_item(item, parent=parent)
         case "fruits":
-            result = use_friendship_fruit(item)
-            QMessageBox.information(
-                parent,
-                item.item_name,
-                result.message,
-                QMessageBox.StandardButton.Ok,
+            return _open_choose_for_owned(
+                item=item,
+                candidates=get_fruit_candidates(),
+                empty_message="Нет доступных покемонов (у всех максимальный уровень дружбы)",
+                apply_fn=lambda owned: (
+                    (res := use_friendship_fruit(item, target_pokemon=owned)).success,
+                    res.message,
+                ),
+                tooltip_fn=lambda owned: f"Дружба: {owned.friendship_level}/25",
+                parent=parent,
             )
-            return None
         case "supplements":
-            result = use_supplement(item)
-            QMessageBox.information(
-                parent,
-                item.item_name,
-                result.message,
-                QMessageBox.StandardButton.Ok,
+            return _open_choose_for_owned(
+                item=item,
+                candidates=get_supplement_candidates(item.item_name),
+                empty_message="Нет доступных покемонов (баф уже применён ко всем)",
+                apply_fn=lambda owned: (
+                    (res := use_supplement(item, target_pokemon=owned)).success,
+                    res.message,
+                ),
+                tooltip_fn=lambda owned: f"Дружба: {owned.friendship_level}/25",
+                parent=parent,
             )
-            return None
         case "rare_candy":
-            return None
+            return _open_choose_for_owned(
+                item=item,
+                candidates=get_rare_candy_candidates(item.item_name),
+                empty_message="Нет доступных покемонов для применения Rare Candy",
+                apply_fn=lambda owned: (
+                    (res := use_rare_candy(item, target_pokemon=owned)).success,
+                    res.message,
+                ),
+                tooltip_fn=lambda owned: (
+                    f"Ур. {owned.level} → {owned.level + 1} (нужно {owned.level} шт.)"
+                ),
+                parent=parent,
+            )
         case "equipment":
             return None
         case "medicine":

@@ -5,6 +5,8 @@ from dataclasses import dataclass
 try:
     from ....database import (
         InventoryItem,
+        OwnedPokemon,
+        get_owned_pokemon,
         get_owned_pokemon_by_name,
         get_player,
         remove_inventory_item,
@@ -13,6 +15,8 @@ try:
 except ImportError:
     from database import (
         InventoryItem,
+        OwnedPokemon,
+        get_owned_pokemon,
         get_owned_pokemon_by_name,
         get_player,
         remove_inventory_item,
@@ -87,10 +91,20 @@ def apply_friendship_xp(
     )
 
 
-def use_friendship_fruit(item: InventoryItem) -> FruitUseResult:
-    """Use a fruit item on the player's active Pokémon to grant friendship XP."""
-    player = get_player()
-    owned = get_owned_pokemon_by_name(player.active_pokemon)
+def get_fruit_candidates() -> list[OwnedPokemon]:
+    """Return owned Pokémon whose friendship level is below MAX_FRIENDSHIP_LEVEL."""
+    return [op for op in get_owned_pokemon() if op.friendship_level < MAX_FRIENDSHIP_LEVEL]
+
+
+def use_friendship_fruit(
+    item: InventoryItem,
+    target_pokemon: OwnedPokemon | None = None,
+) -> FruitUseResult:
+    """Use a fruit item on `target_pokemon` (or active Pokémon) to grant friendship XP."""
+    owned = target_pokemon
+    if owned is None:
+        player = get_player()
+        owned = get_owned_pokemon_by_name(player.active_pokemon)
     if owned is None:
         return FruitUseResult(
             success=False,

@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from aqt.qt import (
     QDialog,
@@ -17,50 +19,41 @@ from aqt.qt import (
     QWidget,
 )
 
-try:
-    from ....database import (
-        InventoryItem,
-        evolve_owned_pokemon,
-        has_pokemon,
-        remove_inventory_item,
-    )
-    from ...code.evolution import EvolutionCandidate, get_evolution_candidates
-except ImportError:
-    from database import (
-        InventoryItem,
-        evolve_owned_pokemon,
-        has_pokemon,
-        remove_inventory_item,
-    )
-    from scripts.code.evolution import EvolutionCandidate, get_evolution_candidates
-
 ADDON_ROOT = Path(__file__).resolve().parents[3]
 ASSETS_DIR = ADDON_ROOT / "assets"
 SPRITE_SIZE = 72
 GRID_COLUMNS = 4
 
 
-class EvolutionPokemonCard(QFrame):
+@dataclass(frozen=True)
+class ChoosePokemonEntry:
+    name: str
+    asset_path: str
+    payload: Any
+    tooltip: str = ""
+
+
+class ChoosePokemonCard(QFrame):
     def __init__(
         self,
-        candidate: EvolutionCandidate,
-        on_click: Callable[[EvolutionCandidate], None],
+        entry: ChoosePokemonEntry,
+        on_click: Callable[[ChoosePokemonEntry], None],
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
-        self._candidate = candidate
+        self._entry = entry
         self._on_click = on_click
-        self.setObjectName("evolutionPokemonCard")
+        self.setObjectName("choosePokemonCard")
         self.setFrameShape(QFrame.Shape.StyledPanel)
         self.setFixedWidth(124)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setStyleSheet(
             """
-            QFrame#evolutionPokemonCard {
+            QFrame#choosePokemonCard {
                 border: 2px solid rgba(128, 128, 128, 0.25);
                 border-radius: 8px;
             }
-            QFrame#evolutionPokemonCard:hover {
+            QFrame#choosePokemonCard:hover {
                 border: 2px solid #f5c518;
             }
             """
@@ -73,7 +66,7 @@ class EvolutionPokemonCard(QFrame):
 
         sprite_label = QLabel(self)
         sprite_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        sprite_path = ASSETS_DIR / candidate.current_pokemon.asset_path
+        sprite_path = ASSETS_DIR / entry.asset_path
         if sprite_path.exists():
             pixmap = QPixmap(str(sprite_path)).scaled(
                 SPRITE_SIZE,
@@ -84,39 +77,35 @@ class EvolutionPokemonCard(QFrame):
             sprite_label.setPixmap(pixmap)
         layout.addWidget(sprite_label)
 
-        name_label = QLabel(candidate.current_pokemon.name, self)
+        name_label = QLabel(entry.name, self)
         name_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         name_label.setWordWrap(True)
         name_label.setStyleSheet("font-size: 13px; font-weight: bold;")
         layout.addWidget(name_label)
 
-        self.setToolTip(f"{candidate.current_pokemon.name} → {candidate.target_pokemon.name}")
+        if entry.tooltip:
+            self.setToolTip(entry.tooltip)
 
     def mousePressEvent(self, event: QMouseEvent) -> None:
         if event.button() == Qt.MouseButton.LeftButton:
-            self._on_click(self._candidate)
+            self._on_click(self._entry)
         super().mousePressEvent(event)
 
 
 class ChooseWindow(QDialog):
     def __init__(
         self,
-        item: InventoryItem | None = None,
-        candidates: list[EvolutionCandidate] | None = None,
+        title: str = "PokeDons — Выбор",
+        entries: list[ChoosePokemonEntry] | None = None,
+        on_select: Callable[[ChoosePokemonEntry], tuple[bool, str] | None] | None = None,
+        empty_message: str = "Нет доступных покемонов",
         parent: QWidget | None = None,
-        on_evolved: Callable[[], None] | None = None,
     ) -> None:
         super().__init__(parent)
-        self._item = item
-        self._on_evolved = on_evolved
-        if candidates is not None:
-            self._candidates = candidates
-        elif item is not None:
-            self._candidates = get_evolution_candidates(item.item_name)
-        else:
-            self._candidates = []
+        self._entries = entries or []
+        self._on_select = on_select
+        self._empty_message = empty_message
 
-        title = f"PokeDons — {item.item_name}" if item is not None else "PokeDons — Выбор"
         self.setWindowTitle(title)
         self.resize(560, 440)
         self._setup_ui()
@@ -126,8 +115,8 @@ class ChooseWindow(QDialog):
         root_layout.setContentsMargins(16, 16, 16, 16)
         root_layout.setSpacing(12)
 
-        if not self._candidates:
-            empty_label = QLabel("Нет доступных покемонов для эволюции", self)
+        if not self._entries:
+            empty_label = QLabel(self._empty_message, self)
             empty_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
             empty_label.setStyleSheet("font-size: 16px; color: gray;")
             root_layout.addWidget(empty_label)
@@ -142,35 +131,32 @@ class ChooseWindow(QDialog):
         grid_layout.setSpacing(10)
         grid_layout.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
 
-        for index, candidate in enumerate(self._candidates):
+        for index, entry in enumerate(self._entries):
             row = index // GRID_COLUMNS
             col = index % GRID_COLUMNS
-            card = EvolutionPokemonCard(candidate, self._on_pokemon_clicked, grid_container)
+            card = ChoosePokemonCard(entry, self._on_pokemon_clicked, grid_container)
             grid_layout.addWidget(card, row, col)
 
         scroll_area.setWidget(grid_container)
         root_layout.addWidget(scroll_area)
 
-    def _on_pokemon_clicked(self, candidate: EvolutionCandidate) -> None:
-        title = self._item.item_name if self._item is not None else "Эволюция"
-        if has_pokemon(candidate.target_pokemon.name):
+    def _on_pokemon_clicked(self, entry: ChoosePokemonEntry) -> None:
+        if self._on_select is None:
+            self.accept()
+            return
+
+        outcome = self._on_select(entry)
+        if outcome is None:
+            self.accept()
+            return
+
+        success, message = outcome
+        if message:
             QMessageBox.information(
                 self,
-                title,
-                "Данный покемон уже имеется",
+                self.windowTitle(),
+                message,
                 QMessageBox.StandardButton.Ok,
             )
-            return
-
-        if self._item is not None and not remove_inventory_item(self._item.item_name, 1):
-            return
-
-        if not evolve_owned_pokemon(
-            candidate.owned_pokemon.id,
-            candidate.target_pokemon.name,
-        ):
-            return
-
-        if self._on_evolved is not None:
-            self._on_evolved()
-        self.accept()
+        if success:
+            self.accept()
