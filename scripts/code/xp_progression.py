@@ -2,6 +2,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+try:
+    from .item_scripts.lucky_egg import LUCKY_EGG_XP_MULTIPLIER, has_lucky_egg
+except ImportError:
+    from scripts.code.item_scripts.lucky_egg import LUCKY_EGG_XP_MULTIPLIER, has_lucky_egg
+
 MIN_LEVEL = 1
 MAX_LEVEL = 99
 
@@ -25,8 +30,13 @@ def xp_required_for_next_level(level: int) -> int:
     return round(20 + 22 * offset + 0.8 * (offset**2))
 
 
-def apply_xp(level: int, current_xp: int, gained_xp: int) -> LevelUpResult:
-    """Add `gained_xp` to a Pokémon and return its updated level and leftover XP."""
+def apply_xp(
+    level: int,
+    current_xp: int,
+    gained_xp: int,
+    buffs: str = "",
+) -> LevelUpResult:
+    """Add `gained_xp` to a Pokémon (×1.5 integer if Lucky Egg is active) and return progress."""
     start_level = min(MAX_LEVEL, max(MIN_LEVEL, level))
     if start_level >= MAX_LEVEL:
         return LevelUpResult(
@@ -38,8 +48,12 @@ def apply_xp(level: int, current_xp: int, gained_xp: int) -> LevelUpResult:
             reached_max_level=True,
         )
 
+    effective_xp = max(0, gained_xp)
+    if has_lucky_egg(buffs):
+        effective_xp = round(effective_xp * LUCKY_EGG_XP_MULTIPLIER)
+
     new_level = start_level
-    xp = max(0, current_xp) + max(0, gained_xp)
+    xp = max(0, current_xp) + effective_xp
 
     while new_level < MAX_LEVEL:
         needed = xp_required_for_next_level(new_level)

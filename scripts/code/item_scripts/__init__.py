@@ -1,3 +1,14 @@
+from .amulet_coin import (
+    AMULET_COIN_BUFF_PREFIX,
+    AMULET_COIN_DURATION_CARDS,
+    AMULET_COIN_ITEM_NAME,
+    AMULET_COIN_MULTIPLIER,
+    AmuletCoinUseResult,
+    consume_amulet_coin_card,
+    get_amulet_coin_remaining,
+    set_amulet_coin_remaining,
+    use_amulet_coin,
+)
 from .friendship_fruit import (
     FRUIT_FRIENDSHIP_XP,
     MAX_FRIENDSHIP_LEVEL,
@@ -8,6 +19,21 @@ from .friendship_fruit import (
     friendship_xp_required_for_next_level,
     get_fruit_candidates,
     use_friendship_fruit,
+)
+from .lucky_egg import (
+    LUCKY_EGG_BUFF_NAME,
+    LUCKY_EGG_ITEM_NAME,
+    LUCKY_EGG_XP_MULTIPLIER,
+    LuckyEggUseResult,
+    has_lucky_egg,
+    use_lucky_egg,
+)
+from .medicine import (
+    MEDICINE_SPECS,
+    MedicineSpec,
+    MedicineUseResult,
+    get_medicine_candidates,
+    use_medicine,
 )
 from .rare_candy import (
     RARE_CANDY_FRIENDSHIP_XP_PER_CANDY,
@@ -24,22 +50,42 @@ from .supplements import (
 )
 
 __all__ = [
+    "AMULET_COIN_BUFF_PREFIX",
+    "AMULET_COIN_DURATION_CARDS",
+    "AMULET_COIN_ITEM_NAME",
+    "AMULET_COIN_MULTIPLIER",
     "FRUIT_FRIENDSHIP_XP",
+    "LUCKY_EGG_BUFF_NAME",
+    "LUCKY_EGG_ITEM_NAME",
+    "LUCKY_EGG_XP_MULTIPLIER",
     "MAX_FRIENDSHIP_LEVEL",
+    "MEDICINE_SPECS",
     "MIN_FRIENDSHIP_LEVEL",
     "RARE_CANDY_FRIENDSHIP_XP_PER_CANDY",
     "SUPPLEMENT_BUFFS",
     "SUPPLEMENT_FRIENDSHIP_XP",
+    "AmuletCoinUseResult",
     "FriendshipLevelUpResult",
     "FruitUseResult",
+    "LuckyEggUseResult",
+    "MedicineSpec",
+    "MedicineUseResult",
     "RareCandyUseResult",
     "SupplementUseResult",
     "apply_friendship_xp",
+    "consume_amulet_coin_card",
     "friendship_xp_required_for_next_level",
+    "get_amulet_coin_remaining",
     "get_fruit_candidates",
+    "get_medicine_candidates",
     "get_rare_candy_candidates",
     "get_supplement_candidates",
+    "has_lucky_egg",
+    "set_amulet_coin_remaining",
+    "use_amulet_coin",
     "use_friendship_fruit",
+    "use_lucky_egg",
+    "use_medicine",
     "use_rare_candy",
     "use_supplement",
 ]

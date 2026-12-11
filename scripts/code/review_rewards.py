@@ -7,8 +7,10 @@ from aqt import gui_hooks
 
 try:
     from ...database import add_coins, init_db
+    from .item_scripts import consume_amulet_coin_card
 except ImportError:
     from database import add_coins, init_db
+    from scripts.code.item_scripts import consume_amulet_coin_card
 
 CARD_TYPE_NEW = 0
 CARD_TYPE_REV = 2
@@ -51,7 +53,8 @@ def register_review_rewards(
 
     def on_did_answer(reviewer: Any, card: Any, ease: int) -> None:
         card_type = _pending_card_types.pop(int(card.id), int(card.type))
-        reward = calculate_reward(card_type, int(ease))
+        multiplier = consume_amulet_coin_card()
+        reward = calculate_reward(card_type, int(ease)) * multiplier
         if reward <= 0:
             return
         new_total = add_coins(reward)

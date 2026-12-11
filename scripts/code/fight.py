@@ -12,6 +12,7 @@ try:
         get_owned_pokemon_by_name,
         get_player,
         get_pokemon_by_name,
+        update_owned_pokemon_buffs,
         update_owned_pokemon_hp,
         update_pokemon_power,
     )
@@ -26,6 +27,7 @@ except ImportError:
         get_owned_pokemon_by_name,
         get_player,
         get_pokemon_by_name,
+        update_owned_pokemon_buffs,
         update_owned_pokemon_hp,
         update_pokemon_power,
     )
@@ -34,6 +36,14 @@ except ImportError:
 
 FIGHT_POWER_MULTIPLIER: float = 1.15
 ZERO_DAMAGE_POWER_RATIO: float = 0.25
+DEBUFF_CHANCE: float = 0.40
+FIGHT_DEBUFFS: tuple[str, ...] = (
+    "-Poison",
+    "-Burn",
+    "-Paralysis",
+    "-Freeze",
+    "-Sleep",
+)
 
 # (item_name, min_quantity, max_quantity) per defeated Pokémon rarity
 FIGHT_REWARD_TABLES: dict[str, tuple[tuple[str, int, int], ...]] = {
@@ -88,6 +98,12 @@ class FightResult:
     rewards: list[FightReward]
     hp_lost: int = 0
     remaining_hp: int = 0
+    debuff_applied: str = ""
+
+
+def has_negative_buff(buffs: str) -> bool:
+    """Return True if `buffs` contains any negative effect starting with '-'."""
+    return any(part.strip().startswith("-") for part in buffs.split(",") if part.strip())
 
 
 def calculate_fight_hp_loss(
@@ -138,6 +154,7 @@ def attack_pokemon(pokemon: Pokemon) -> FightResult:
 
     hp_lost = 0
     remaining_hp = 0
+    debuff_applied = ""
     player = get_player()
     owned = get_owned_pokemon_by_name(player.active_pokemon)
     if owned is not None:
@@ -163,8 +180,21 @@ def attack_pokemon(pokemon: Pokemon) -> FightResult:
         remaining_hp = max(0, owned.hp - hp_lost)
         if hp_lost > 0:
             update_owned_pokemon_hp(owned.pokemon_id, remaining_hp)
-        if owned.buffs:
-            clear_owned_pokemon_buffs(owned.pokemon_id)
+
+        non_combat_buffs = [
+            part.strip()
+            for part in owned.buffs.split(",")
+            if part.strip() and not part.strip().startswith(("+", "-"))
+        ]
+        if random.random() < DEBUFF_CHANCE:
+            debuff_applied = random.choice(FIGHT_DEBUFFS)
+            non_combat_buffs.append(debuff_applied)
+        new_buffs_str = ", ".join(non_combat_buffs)
+        if new_buffs_str != owned.buffs:
+            if new_buffs_str:
+                update_owned_pokemon_buffs(owned.pokemon_id, new_buffs_str)
+            else:
+                clear_owned_pokemon_buffs(owned.pokemon_id)
 
     rewards = roll_fight_rewards(pokemon.rarity)
     for reward in rewards:
@@ -182,4 +212,5 @@ def attack_pokemon(pokemon: Pokemon) -> FightResult:
         rewards=rewards,
         hp_lost=hp_lost,
         remaining_hp=remaining_hp,
+        debuff_applied=debuff_applied,
     )

@@ -8,10 +8,16 @@ try:
     from ...database import InventoryItem, OwnedPokemon, get_item_category
     from ..windows.choose_window import ChoosePokemonEntry, ChooseWindow
     from .item_scripts import (
+        AMULET_COIN_ITEM_NAME,
+        LUCKY_EGG_ITEM_NAME,
         get_fruit_candidates,
+        get_medicine_candidates,
         get_rare_candy_candidates,
         get_supplement_candidates,
+        use_amulet_coin,
         use_friendship_fruit,
+        use_lucky_egg,
+        use_medicine,
         use_rare_candy,
         use_supplement,
     )
@@ -19,10 +25,16 @@ try:
 except ImportError:
     from database import InventoryItem, OwnedPokemon, get_item_category
     from scripts.code.item_scripts import (
+        AMULET_COIN_ITEM_NAME,
+        LUCKY_EGG_ITEM_NAME,
         get_fruit_candidates,
+        get_medicine_candidates,
         get_rare_candy_candidates,
         get_supplement_candidates,
+        use_amulet_coin,
         use_friendship_fruit,
+        use_lucky_egg,
+        use_medicine,
         use_rare_candy,
         use_supplement,
     )
@@ -126,9 +138,35 @@ def route_item_use(
                 parent=parent,
             )
         case "equipment":
+            if item.item_name == AMULET_COIN_ITEM_NAME:
+                result = use_amulet_coin(item)
+                QMessageBox.information(
+                    parent,
+                    item.item_name,
+                    result.message,
+                    QMessageBox.StandardButton.Ok,
+                )
+            elif item.item_name == LUCKY_EGG_ITEM_NAME:
+                result = use_lucky_egg(item)
+                QMessageBox.information(
+                    parent,
+                    item.item_name,
+                    result.message,
+                    QMessageBox.StandardButton.Ok,
+                )
             return None
         case "medicine":
-            return None
+            return _open_choose_for_owned(
+                item=item,
+                candidates=get_medicine_candidates(item.item_name),
+                empty_message="Нет покемонов, нуждающихся в этом лекарстве",
+                apply_fn=lambda owned: (
+                    (res := use_medicine(item, target_pokemon=owned)).success,
+                    res.message,
+                ),
+                tooltip_fn=lambda owned: f"HP: {owned.hp}/{owned.max_hp}",
+                parent=parent,
+            )
         case "battle_items":
             return None
         case _:

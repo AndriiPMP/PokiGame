@@ -33,6 +33,7 @@ try:
         FightResult,
         attack_pokemon,
         calculate_pokemon_power,
+        has_negative_buff,
         skill_total_xp,
     )
 except ImportError:
@@ -50,6 +51,7 @@ except ImportError:
         FightResult,
         attack_pokemon,
         calculate_pokemon_power,
+        has_negative_buff,
         skill_total_xp,
     )
 
@@ -77,12 +79,15 @@ def _make_divider(parent: QWidget) -> QFrame:
     return line
 
 
-def _get_active_pokemon_attack() -> int:
-    """Return current attack power of the player's active Pokémon."""
+def _get_active_pokemon_fight_state() -> tuple[int, bool]:
+    """Return `(attack_power, has_debuff)` for the player's active Pokémon."""
     player = get_player()
     owned = get_owned_pokemon_by_name(player.active_pokemon)
     if owned is None:
-        return 0
+        return 0, False
+
+    if has_negative_buff(owned.buffs):
+        return 0, True
 
     catalog_poke = get_pokemon_by_name(owned.name)
     stage = catalog_poke.stage if catalog_poke is not None else 1
@@ -93,7 +98,8 @@ def _get_active_pokemon_attack() -> int:
         skill_total_xp(ability_stats[ab].level, ability_stats[ab].xp) if ab in ability_stats else 0
         for ab in owned_abilities
     ]
-    return calculate_pokemon_power(owned.max_hp, skill_xps, stage=stage, buffs=owned.buffs)
+    attack = calculate_pokemon_power(owned.max_hp, skill_xps, stage=stage, buffs=owned.buffs)
+    return attack, False
 
 
 class FightPokemonCard(QFrame):
@@ -252,7 +258,7 @@ class FightWindow(QDialog):
     def refresh(self) -> None:
         scroll_pos = self._scroll_area.verticalScrollBar().value()
         self._clear_layout(self._sections_layout)
-        player_atk = _get_active_pokemon_attack()
+        player_atk, has_debuff = _get_active_pokemon_fight_state()
 
         grouped: dict[str, list[Pokemon]] = {}
         for pokemon in get_all_pokemon():
@@ -279,7 +285,7 @@ class FightWindow(QDialog):
             for index, pokemon in enumerate(sorted_pokes):
                 row = index // GRID_COLUMNS
                 col = index % GRID_COLUMNS
-                can_fight = player_atk >= pokemon.power
+                can_fight = not has_debuff and player_atk >= pokemon.power
                 card = FightPokemonCard(
                     pokemon,
                     can_fight,
@@ -299,8 +305,11 @@ class FightWindow(QDialog):
             if widget is not None:
                 widget.deleteLater()
 
+        debuff_note = f" Наложен эффект: {result.debuff_applied}." if result.debuff_applied else ""
         if result.rewards:
-            self._reward_title.setText(f"Победа над {result.pokemon_name}! Добавлено в инвентарь:")
+            self._reward_title.setText(
+                f"Победа над {result.pokemon_name}!{debuff_note} Добавлено в инвентарь:"
+            )
             for idx, reward in enumerate(result.rewards):
                 item_widget = QWidget(self._reward_panel)
                 item_row = QHBoxLayout(item_widget)
@@ -329,7 +338,9 @@ class FightWindow(QDialog):
                 col = idx % REWARD_COLUMNS
                 self._reward_items_layout.addWidget(item_widget, row, col)
         else:
-            self._reward_title.setText(f"Победа над {result.pokemon_name}! Награды не выпали.")
+            self._reward_title.setText(
+                f"Победа над {result.pokemon_name}!{debuff_note} Награды не выпали."
+            )
 
         self._reward_panel.show()
 

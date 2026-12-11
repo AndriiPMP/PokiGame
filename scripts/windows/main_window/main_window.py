@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from aqt.qt import (
+    QFrame,
     QHBoxLayout,
     QIcon,
     QLabel,
@@ -17,11 +18,21 @@ from aqt.qt import (
 
 try:
     from ....database import add_coins as db_add_coins
-    from ....database import get_player, get_pokemon_by_name, init_db
+    from ....database import (
+        get_owned_pokemon_by_name,
+        get_player,
+        get_pokemon_by_name,
+        init_db,
+    )
     from ....database import set_coins as db_set_coins
 except ImportError:
     from database import add_coins as db_add_coins
-    from database import get_player, get_pokemon_by_name, init_db
+    from database import (
+        get_owned_pokemon_by_name,
+        get_player,
+        get_pokemon_by_name,
+        init_db,
+    )
     from database import set_coins as db_set_coins
 from ..bag_window import BagWindow
 from ..fight_window import FightWindow
@@ -30,6 +41,13 @@ from ..shop_window import ShopWindow
 
 ADDON_ROOT = Path(__file__).resolve().parents[3]
 ASSETS_DIR = ADDON_ROOT / "assets"
+BUFF_BADGE_SIZE = 44
+BUFF_ICON_SIZE = 32
+
+PASSIVE_BUFF_ICONS: dict[str, str] = {
+    "Amulet Coin": "equipment/Amulet Coin.png",
+    "Lucky Egg": "equipment/Lucky Egg.png",
+}
 
 
 class PokeDonsWindow(QMainWindow):
@@ -153,10 +171,29 @@ class PokeDonsWindow(QMainWindow):
         battles_row.addStretch(1)
         content_layout.addLayout(battles_row)
 
+        middle_row = QHBoxLayout()
+        middle_row.setContentsMargins(0, 0, 0, 0)
+        middle_row.setSpacing(8)
+
+        left_spacer = QWidget(central)
+        left_spacer.setFixedWidth(BUFF_BADGE_SIZE)
+        middle_row.addWidget(left_spacer)
+
+        middle_row.addLayout(content_layout, stretch=1)
+
+        self._buffs_container = QWidget(central)
+        self._buffs_container.setFixedWidth(BUFF_BADGE_SIZE)
+        self._buffs_layout = QVBoxLayout(self._buffs_container)
+        self._buffs_layout.setContentsMargins(0, 0, 0, 0)
+        self._buffs_layout.setSpacing(8)
+        self._buffs_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        middle_row.addWidget(self._buffs_container)
+
         root_layout.addStretch()
-        root_layout.addLayout(content_layout)
+        root_layout.addLayout(middle_row)
         root_layout.addStretch()
 
+        self._refresh_active_buffs()
         self.setCentralWidget(central)
 
     def _update_active_pokemon_sprite(self) -> None:
@@ -177,13 +214,71 @@ class PokeDonsWindow(QMainWindow):
         else:
             self._sprite_label.setText("Спрайт не найден")
 
+    def _refresh_active_buffs(self) -> None:
+        while self._buffs_layout.count():
+            child = self._buffs_layout.takeAt(0)
+            widget = child.widget()
+            if widget is not None:
+                widget.deleteLater()
+
+        owned = get_owned_pokemon_by_name(self._player.active_pokemon)
+        if owned is None or not owned.buffs:
+            return
+
+        for raw in owned.buffs.split(","):
+            token = raw.strip()
+            if not token or token.startswith(("+", "-")):
+                continue
+            buff_name, _, detail = token.partition(":")
+            buff_name = buff_name.strip()
+            rel_icon = PASSIVE_BUFF_ICONS.get(buff_name)
+            if not rel_icon:
+                continue
+
+            badge = QFrame(self._buffs_container)
+            badge.setObjectName("mainBuffBadge")
+            badge.setFixedSize(BUFF_BADGE_SIZE, BUFF_BADGE_SIZE)
+            badge.setStyleSheet(
+                """
+                QFrame#mainBuffBadge {
+                    border: 1px solid rgba(128, 128, 128, 0.45);
+                    border-radius: 6px;
+                    background-color: rgba(128, 128, 128, 0.14);
+                }
+                """
+            )
+            tooltip = (
+                f"{buff_name} (осталось {detail.strip()} карт)" if detail.strip() else buff_name
+            )
+            badge.setToolTip(tooltip)
+
+            badge_layout = QVBoxLayout(badge)
+            badge_layout.setContentsMargins(0, 0, 0, 0)
+            badge_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+            icon_label = QLabel(badge)
+            icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            icon_path = ASSETS_DIR / rel_icon
+            if icon_path.exists():
+                pixmap = QPixmap(str(icon_path)).scaled(
+                    BUFF_ICON_SIZE,
+                    BUFF_ICON_SIZE,
+                    Qt.AspectRatioMode.KeepAspectRatio,
+                    Qt.TransformationMode.FastTransformation,
+                )
+                icon_label.setPixmap(pixmap)
+            badge_layout.addWidget(icon_label)
+            self._buffs_layout.addWidget(badge)
+
     def refresh_active_pokemon(self) -> None:
         self._player = get_player()
         self._update_active_pokemon_sprite()
+        self._refresh_active_buffs()
 
     def refresh_coins(self) -> None:
         self._player = get_player()
         self._coins_label.setText(str(self._player.coins))
+        self._refresh_active_buffs()
 
     def set_coins(self, amount: int) -> None:
         self._player.coins = db_set_coins(amount)
@@ -220,6 +315,7 @@ class PokeDonsWindow(QMainWindow):
         self._shop_window.activateWindow()
 
     def _on_bag_item_used(self) -> None:
+        self._refresh_active_buffs()
         if self._pokemon_list_window is not None:
             self._pokemon_list_window.refresh()
 

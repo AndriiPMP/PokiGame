@@ -18,12 +18,15 @@ BUFF_POWER_MULTIPLIER = 1.15
 
 
 def count_buffs(buffs: str | list[str] | tuple[str, ...] | int = "") -> int:
-    """Count active buffs from a comma-separated DB string, sequence, or integer."""
+    """Count active positive combat buffs (entries starting with '+')."""
     if isinstance(buffs, int):
         return max(0, buffs)
-    if isinstance(buffs, str):
-        return len([part.strip() for part in buffs.split(",") if part.strip()])
-    return len([str(part).strip() for part in buffs if str(part).strip()])
+    parts = (
+        [part.strip() for part in buffs.split(",")]
+        if isinstance(buffs, str)
+        else [str(part).strip() for part in buffs]
+    )
+    return len([part for part in parts if part.startswith("+")])
 
 
 @dataclass(frozen=True)

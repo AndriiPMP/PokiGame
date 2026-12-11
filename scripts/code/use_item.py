@@ -16,6 +16,7 @@ try:
     from ..windows.choose_window import ChoosePokemonEntry, ChooseWindow
     from ..windows.get_pokemons import GetWindow, OpenedPokemonEntry
     from .evolution import apply_evolution_stone, get_evolution_candidates
+    from .item_scripts.lucky_egg import has_lucky_egg
     from .pokeball_drop import roll_pokeball_drops
     from .skill_xp_progression import apply_skill_xp, skill_xp_required_for_next_level
     from .tm_drop import roll_tm_skill_drop
@@ -32,6 +33,7 @@ except ImportError:
         update_owned_pokemon_progress,
     )
     from scripts.code.evolution import apply_evolution_stone, get_evolution_candidates
+    from scripts.code.item_scripts.lucky_egg import has_lucky_egg
     from scripts.code.pokeball_drop import roll_pokeball_drops
     from scripts.code.skill_xp_progression import apply_skill_xp, skill_xp_required_for_next_level
     from scripts.code.tm_drop import roll_tm_skill_drop
@@ -85,11 +87,21 @@ def _open_pokeball(item: InventoryItem) -> list[OpenedPokemonEntry]:
         else:
             needed = xp_required_for_next_level(existing.level)
             xp_percent = max(1, round((drop.gained_xp / needed) * 100)) if needed > 0 else 0
-            result = apply_xp(existing.level, existing.xp, drop.gained_xp)
+            result = apply_xp(
+                existing.level,
+                existing.xp,
+                drop.gained_xp,
+                buffs=existing.buffs,
+            )
             update_owned_pokemon_progress(
                 existing.pokemon_id,
                 result.new_level,
                 result.xp,
+            )
+            badge_text = (
+                f"+{xp_percent}% XP ×1.5"
+                if xp_percent > 0 and has_lucky_egg(existing.buffs)
+                else ""
             )
             entries.append(
                 OpenedPokemonEntry(
@@ -98,6 +110,7 @@ def _open_pokeball(item: InventoryItem) -> list[OpenedPokemonEntry]:
                     gained_xp=drop.gained_xp,
                     xp_percent=xp_percent,
                     new_level=result.new_level,
+                    badge_text=badge_text,
                 )
             )
 
