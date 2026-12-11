@@ -16,6 +16,7 @@ try:
         QUICK_CLAW_ITEM_NAME,
         SHELL_BELL_ITEM_NAME,
         SOOTHE_BELL_ITEM_NAME,
+        get_battle_item_candidates,
         get_exp_share_candidates,
         get_exp_share_source,
         get_fruit_candidates,
@@ -23,6 +24,7 @@ try:
         get_rare_candy_candidates,
         get_supplement_candidates,
         use_amulet_coin,
+        use_battle_item,
         use_exp_share,
         use_friendship_fruit,
         use_life_orb,
@@ -47,6 +49,7 @@ except ImportError:
         QUICK_CLAW_ITEM_NAME,
         SHELL_BELL_ITEM_NAME,
         SOOTHE_BELL_ITEM_NAME,
+        get_battle_item_candidates,
         get_exp_share_candidates,
         get_exp_share_source,
         get_fruit_candidates,
@@ -54,6 +57,7 @@ except ImportError:
         get_rare_candy_candidates,
         get_supplement_candidates,
         use_amulet_coin,
+        use_battle_item,
         use_exp_share,
         use_friendship_fruit,
         use_life_orb,
@@ -257,6 +261,15 @@ def route_item_use(
                 parent=parent,
             )
         case "battle_items":
-            return None
+            return _open_choose_for_owned(
+                item=item,
+                candidates=get_battle_item_candidates(item.item_name),
+                empty_message="Нет доступных покемонов (баф уже применён ко всем)",
+                apply_fn=lambda owned: (
+                    (res := use_battle_item(item, target_pokemon=owned)).success,
+                    res.message,
+                ),
+                parent=parent,
+            )
         case _:
             return None

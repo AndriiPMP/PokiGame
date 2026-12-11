@@ -166,20 +166,6 @@ class PokeDonsWindow(QMainWindow):
         self._update_active_pokemon_sprite()
         content_layout.addWidget(self._sprite_label)
 
-        battles_row = QHBoxLayout()
-        battles_row.setContentsMargins(0, 0, 0, 0)
-        battles_row.addStretch(1)
-
-        self._battles_btn = QPushButton("Поединки", central)
-        self._battles_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._battles_btn.setMinimumHeight(40)
-        self._battles_btn.setStyleSheet("font-size: 15px; font-weight: bold;")
-        self._battles_btn.clicked.connect(self._on_battles_clicked)
-        battles_row.addWidget(self._battles_btn, stretch=3)
-
-        battles_row.addStretch(1)
-        content_layout.addLayout(battles_row)
-
         middle_row = QHBoxLayout()
         middle_row.setContentsMargins(0, 0, 0, 0)
         middle_row.setSpacing(8)
@@ -198,8 +184,45 @@ class PokeDonsWindow(QMainWindow):
         self._buffs_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
         middle_row.addWidget(self._buffs_container)
 
+        battles_row = QHBoxLayout()
+        battles_row.setContentsMargins(0, 0, 0, 0)
+        battles_row.setSpacing(8)
+
+        battles_left_spacer = QWidget(central)
+        battles_left_spacer.setFixedWidth(BUFF_BADGE_SIZE)
+        battles_row.addWidget(battles_left_spacer)
+        battles_row.addStretch(1)
+
+        self._battles_btn = QPushButton("Поединки", central)
+        self._battles_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._battles_btn.setMinimumHeight(40)
+        self._battles_btn.setStyleSheet("font-size: 15px; font-weight: bold;")
+        self._battles_btn.clicked.connect(self._on_battles_clicked)
+        battles_row.addWidget(self._battles_btn, stretch=3)
+
+        battles_row.addStretch(1)
+
+        self._timer_btn = QPushButton(central)
+        self._timer_btn.setToolTip("Таймер")
+        self._timer_btn.setFixedSize(BUFF_BADGE_SIZE, BUFF_BADGE_SIZE)
+        self._timer_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        timer_path = ASSETS_DIR / "ui" / "timer.png"
+        if timer_path.exists():
+            timer_pixmap = QPixmap(str(timer_path)).scaled(
+                BUFF_ICON_SIZE,
+                BUFF_ICON_SIZE,
+                Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.FastTransformation,
+            )
+            self._timer_btn.setIcon(QIcon(timer_pixmap))
+            self._timer_btn.setIconSize(QSize(BUFF_ICON_SIZE, BUFF_ICON_SIZE))
+        self._timer_btn.clicked.connect(self._on_timer_clicked)
+        battles_row.addWidget(self._timer_btn)
+
         root_layout.addStretch()
         root_layout.addLayout(middle_row)
+        root_layout.addSpacing(12)
+        root_layout.addLayout(battles_row)
         root_layout.addStretch()
 
         self._refresh_active_buffs()
@@ -348,6 +371,9 @@ class PokeDonsWindow(QMainWindow):
         self._fight_window.show()
         self._fight_window.raise_()
         self._fight_window.activateWindow()
+
+    def _on_timer_clicked(self) -> None:
+        pass
 
     def open_bag(self) -> None:
         if self._bag_window is None:

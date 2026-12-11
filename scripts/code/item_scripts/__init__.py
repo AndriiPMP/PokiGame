@@ -9,6 +9,12 @@ from .amulet_coin import (
     set_amulet_coin_remaining,
     use_amulet_coin,
 )
+from .battle_items import (
+    BATTLE_ITEM_BUFFS,
+    BattleItemUseResult,
+    get_battle_item_candidates,
+    use_battle_item,
+)
 from .exp_share import (
     EXP_SHARE_ITEM_NAME,
     ExpShareUseResult,
@@ -117,6 +123,7 @@ __all__ = [
     "AMULET_COIN_DURATION_CARDS",
     "AMULET_COIN_ITEM_NAME",
     "AMULET_COIN_MULTIPLIER",
+    "BATTLE_ITEM_BUFFS",
     "EXP_SHARE_ITEM_NAME",
     "FRUIT_FRIENDSHIP_XP",
     "LIFE_ORB_ATTACK_MULTIPLIER",
@@ -147,6 +154,7 @@ __all__ = [
     "SUPPLEMENT_BUFFS",
     "SUPPLEMENT_FRIENDSHIP_XP",
     "AmuletCoinUseResult",
+    "BattleItemUseResult",
     "ExpShareUseResult",
     "FriendshipLevelUpResult",
     "FruitUseResult",
@@ -168,6 +176,7 @@ __all__ = [
     "consume_soothe_bell_use",
     "friendship_xp_required_for_next_level",
     "get_amulet_coin_remaining",
+    "get_battle_item_candidates",
     "get_exp_share_candidates",
     "get_exp_share_source",
     "get_fruit_candidates",
@@ -191,6 +200,7 @@ __all__ = [
     "set_soothe_bell_remaining",
     "set_timed_buff_remaining",
     "use_amulet_coin",
+    "use_battle_item",
     "use_exp_share",
     "use_friendship_fruit",
     "use_life_orb",
