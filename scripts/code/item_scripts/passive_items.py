@@ -38,6 +38,9 @@ CHOICE_SPECS_ITEM_NAME = "Choice Specs"
 CHOICE_SPECS_SKILL_XP_MULTIPLIER = 1.5
 CHOICE_SPECS_MAX_USES = 8
 
+EVERSTONE_ITEM_NAME = "Everstone"
+EVERSTONE_MAX_FIGHTS = 3
+
 
 @dataclass(frozen=True)
 class PassiveItemSpec:
@@ -77,6 +80,12 @@ PASSIVE_ITEM_SPECS: dict[str, PassiveItemSpec] = {
         duration=CHOICE_SPECS_MAX_USES,
         unit="раз",
         effect_summary="опыт навыков из TM ×1.5",
+    ),
+    EVERSTONE_ITEM_NAME: PassiveItemSpec(
+        item_name=EVERSTONE_ITEM_NAME,
+        duration=EVERSTONE_MAX_FIGHTS,
+        unit="боёв",
+        effect_summary="сохраняет боевые бафы (+) после боя",
     ),
 }
 

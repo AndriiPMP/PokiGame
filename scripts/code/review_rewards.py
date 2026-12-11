@@ -17,8 +17,8 @@ CARD_TYPE_REV = 2
 EASE_AGAIN = 1
 
 REWARD_CORRECT = 1
-REWARD_KNOWN = 5
-REWARD_NEW_LEARNED = 10
+REWARD_KNOWN = 3
+REWARD_NEW_LEARNED = 5
 
 _pending_card_types: dict[int, int] = {}
 _registered = False

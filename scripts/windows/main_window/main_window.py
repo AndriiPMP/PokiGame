@@ -38,6 +38,7 @@ from ..bag_window import BagWindow
 from ..fight_window import FightWindow
 from ..pokemon_list_window import PokemonListWindow
 from ..shop_window import ShopWindow
+from ..timer_window import TimerWindow
 
 ADDON_ROOT = Path(__file__).resolve().parents[3]
 ASSETS_DIR = ADDON_ROOT / "assets"
@@ -56,6 +57,7 @@ PASSIVE_BUFF_ICONS: dict[str, str] = {
     "Choice Band": "equipment/Choice Band.png",
     "Choice Scarf": "equipment/Choice Scarf.png",
     "Choice Specs": "equipment/Choice Specs.png",
+    "Everstone": "equipment/Everstone.png",
 }
 
 
@@ -68,6 +70,7 @@ class PokeDonsWindow(QMainWindow):
         self._shop_window: ShopWindow | None = None
         self._bag_window: BagWindow | None = None
         self._fight_window: FightWindow | None = None
+        self._timer_window: TimerWindow | None = None
         init_db()
         self._player = get_player()
 
@@ -287,6 +290,7 @@ class PokeDonsWindow(QMainWindow):
                 "Leftovers",
                 "Choice Band",
                 "Choice Scarf",
+                "Everstone",
             }:
                 unit = "боёв"
             else:
@@ -373,7 +377,11 @@ class PokeDonsWindow(QMainWindow):
         self._fight_window.activateWindow()
 
     def _on_timer_clicked(self) -> None:
-        pass
+        if self._timer_window is None:
+            self._timer_window = TimerWindow(self, on_coins_updated=self.refresh_coins)
+        self._timer_window.show()
+        self._timer_window.raise_()
+        self._timer_window.activateWindow()
 
     def open_bag(self) -> None:
         if self._bag_window is None:

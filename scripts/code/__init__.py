@@ -165,6 +165,12 @@ from .skill_xp_progression import (
     skill_xp_progress_ratio,
     skill_xp_required_for_next_level,
 )
+from .timer_rewards import (
+    SECONDS_PER_COIN,
+    TimerRewardResult,
+    calculate_timer_coins,
+    claim_timer_rewards,
+)
 from .tm_drop import TmSkillDrop, get_tm_element, roll_tm_skill_drop, roll_tm_skill_xp
 from .use_item import (
     is_evolution_stone,
@@ -225,6 +231,7 @@ __all__ = [
     "REWARD_CORRECT",
     "REWARD_KNOWN",
     "REWARD_NEW_LEARNED",
+    "SECONDS_PER_COIN",
     "SHELL_BELL_BUFF_PREFIX",
     "SHELL_BELL_DURATION_CARDS",
     "SHELL_BELL_HEAL_PER_CARD",
@@ -269,6 +276,7 @@ __all__ = [
     "SkillLevelUpResult",
     "SootheBellUseResult",
     "SupplementUseResult",
+    "TimerRewardResult",
     "TmSkillDrop",
     "apply_evolution_stone",
     "apply_friendship_xp",
@@ -283,6 +291,8 @@ __all__ = [
     "calculate_pokemon_power_breakdown",
     "calculate_pokemon_power_by_rarity",
     "calculate_reward",
+    "calculate_timer_coins",
+    "claim_timer_rewards",
     "consume_amulet_coin_card",
     "consume_lucky_egg_use",
     "consume_shell_bell_card",

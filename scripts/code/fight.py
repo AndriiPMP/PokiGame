@@ -20,6 +20,7 @@ try:
         CHOICE_BAND_ITEM_NAME,
         CHOICE_SCARF_ITEM_NAME,
         CHOICE_SCARF_LOOT_MULTIPLIER,
+        EVERSTONE_ITEM_NAME,
         FOCUS_SASH_ITEM_NAME,
         LEFTOVERS_HEAL_RATIO,
         LEFTOVERS_ITEM_NAME,
@@ -50,6 +51,7 @@ except ImportError:
         CHOICE_BAND_ITEM_NAME,
         CHOICE_SCARF_ITEM_NAME,
         CHOICE_SCARF_LOOT_MULTIPLIER,
+        EVERSTONE_ITEM_NAME,
         FOCUS_SASH_ITEM_NAME,
         LEFTOVERS_HEAL_RATIO,
         LEFTOVERS_ITEM_NAME,
@@ -213,6 +215,7 @@ def attack_pokemon(pokemon: Pokemon) -> FightResult:
         leftovers_left = get_timed_buff_remaining(owned.buffs, LEFTOVERS_ITEM_NAME)
         choice_band_left = get_timed_buff_remaining(owned.buffs, CHOICE_BAND_ITEM_NAME)
         choice_scarf_left = get_timed_buff_remaining(owned.buffs, CHOICE_SCARF_ITEM_NAME)
+        everstone_left = get_timed_buff_remaining(owned.buffs, EVERSTONE_ITEM_NAME)
 
         if choice_scarf_left > 0:
             loot_multiplier = CHOICE_SCARF_LOOT_MULTIPLIER
@@ -234,7 +237,8 @@ def attack_pokemon(pokemon: Pokemon) -> FightResult:
             part.strip()
             for part in owned.buffs.split(",")
             if part.strip()
-            and not part.strip().startswith(("+", "-"))
+            and not part.strip().startswith("-")
+            and (everstone_left > 0 or not part.strip().startswith("+"))
             and part.strip() != "Life Orb"
         ]
         if focus_sash_left <= 0 and random.random() < DEBUFF_CHANCE:
@@ -258,6 +262,10 @@ def attack_pokemon(pokemon: Pokemon) -> FightResult:
         if choice_scarf_left > 0:
             new_buffs_str = set_timed_buff_remaining(
                 new_buffs_str, CHOICE_SCARF_ITEM_NAME, choice_scarf_left - 1
+            )
+        if everstone_left > 0:
+            new_buffs_str = set_timed_buff_remaining(
+                new_buffs_str, EVERSTONE_ITEM_NAME, everstone_left - 1
             )
         if new_buffs_str != owned.buffs:
             if new_buffs_str:
