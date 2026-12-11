@@ -26,6 +26,22 @@ ASSETS_DIR = ADDON_ROOT / "assets"
 SPRITE_SIZE = 72
 GRID_COLUMNS = 4
 
+RARITY_ORDER: tuple[str, ...] = (
+    "Common",
+    "Starter",
+    "Pseudo-Legendary",
+    "Ultra Beast",
+    "Legendary",
+    "Mythical",
+)
+
+
+def _make_divider(parent: QWidget) -> QFrame:
+    line = QFrame(parent)
+    line.setFixedHeight(1)
+    line.setStyleSheet("background-color: rgba(156, 163, 175, 0.5); border: none;")
+    return line
+
 
 class FightPokemonCard(QFrame):
     def __init__(
@@ -99,28 +115,65 @@ class FightWindow(QDialog):
         self._scroll_area = QScrollArea(self)
         self._scroll_area.setWidgetResizable(True)
 
-        self._grid_container = QWidget(self._scroll_area)
-        self._grid_layout = QGridLayout(self._grid_container)
-        self._grid_layout.setContentsMargins(6, 6, 6, 6)
-        self._grid_layout.setSpacing(10)
-        self._grid_layout.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
+        self._sections_container = QWidget(self._scroll_area)
+        self._sections_layout = QVBoxLayout(self._sections_container)
+        self._sections_layout.setContentsMargins(6, 6, 6, 6)
+        self._sections_layout.setSpacing(14)
+        self._sections_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
 
-        self._scroll_area.setWidget(self._grid_container)
+        self._scroll_area.setWidget(self._sections_container)
         root_layout.addWidget(self._scroll_area)
 
-    def refresh(self) -> None:
-        while self._grid_layout.count():
-            child = self._grid_layout.takeAt(0)
+    def _clear_layout(self, layout: QVBoxLayout) -> None:
+        while layout.count():
+            child = layout.takeAt(0)
             widget = child.widget()
             if widget is not None:
                 widget.deleteLater()
+            else:
+                sub_layout = child.layout()
+                if sub_layout is not None:
+                    while sub_layout.count():
+                        sub_item = sub_layout.takeAt(0)
+                        sub_widget = sub_item.widget()
+                        if sub_widget is not None:
+                            sub_widget.deleteLater()
 
-        pokemons = get_all_pokemon()
-        for index, pokemon in enumerate(pokemons):
-            row = index // GRID_COLUMNS
-            col = index % GRID_COLUMNS
-            card = FightPokemonCard(pokemon, self._on_pokemon_clicked, self._grid_container)
-            self._grid_layout.addWidget(card, row, col)
+    def refresh(self) -> None:
+        self._clear_layout(self._sections_layout)
+
+        grouped: dict[str, list[Pokemon]] = {}
+        for pokemon in get_all_pokemon():
+            grouped.setdefault(pokemon.rarity, []).append(pokemon)
+
+        ordered_rarities = [r for r in RARITY_ORDER if r in grouped]
+        ordered_rarities.extend(r for r in sorted(grouped) if r not in RARITY_ORDER)
+
+        for section_idx, rarity in enumerate(ordered_rarities):
+            if section_idx > 0:
+                self._sections_layout.addWidget(_make_divider(self._sections_container))
+
+            header = QLabel(rarity, self._sections_container)
+            header.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            header.setStyleSheet("font-size: 16px; font-weight: bold; padding: 4px 0px;")
+            self._sections_layout.addWidget(header)
+
+            grid = QGridLayout()
+            grid.setContentsMargins(0, 0, 0, 0)
+            grid.setSpacing(10)
+            grid.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
+
+            for index, pokemon in enumerate(grouped[rarity]):
+                row = index // GRID_COLUMNS
+                col = index % GRID_COLUMNS
+                card = FightPokemonCard(
+                    pokemon,
+                    self._on_pokemon_clicked,
+                    self._sections_container,
+                )
+                grid.addWidget(card, row, col)
+
+            self._sections_layout.addLayout(grid)
 
     def _on_pokemon_clicked(self, pokemon: Pokemon) -> None:
         pass

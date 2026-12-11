@@ -396,7 +396,8 @@ def init_db() -> None:
                 stage INTEGER NOT NULL DEFAULT 1,
                 rarity TEXT NOT NULL DEFAULT 'Common',
                 description TEXT NOT NULL DEFAULT '',
-                ability TEXT NOT NULL DEFAULT 'hit'
+                ability TEXT NOT NULL DEFAULT 'hit',
+                power INTEGER NOT NULL DEFAULT 0
             );
 
             CREATE TABLE IF NOT EXISTS owned_pokemon (
@@ -453,6 +454,8 @@ def init_db() -> None:
             conn.execute("ALTER TABLE pokemon ADD COLUMN description TEXT NOT NULL DEFAULT ''")
         if "ability" not in pokemon_cols:
             conn.execute("ALTER TABLE pokemon ADD COLUMN ability TEXT NOT NULL DEFAULT 'hit'")
+        if "power" not in pokemon_cols:
+            conn.execute("ALTER TABLE pokemon ADD COLUMN power INTEGER NOT NULL DEFAULT 0")
 
         owned_cols = {
             row["name"] for row in conn.execute("PRAGMA table_info(owned_pokemon)").fetchall()
@@ -545,7 +548,7 @@ def get_all_pokemon() -> list[Pokemon]:
             """
             SELECT
                 id, name, generation, element, asset_path,
-                stage, rarity, description, ability
+                stage, rarity, description, ability, power
             FROM pokemon
             ORDER BY generation, name
             """
@@ -559,7 +562,7 @@ def get_pokemon_by_name(name: str) -> Pokemon | None:
             """
             SELECT
                 id, name, generation, element, asset_path,
-                stage, rarity, description, ability
+                stage, rarity, description, ability, power
             FROM pokemon
             WHERE name = ?
             """,
