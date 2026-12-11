@@ -24,6 +24,7 @@ except ImportError:
     from database import get_player, get_pokemon_by_name, init_db
     from database import set_coins as db_set_coins
 from ..bag_window import BagWindow
+from ..fight_window import FightWindow
 from ..pokemon_list_window import PokemonListWindow
 from ..shop_window import ShopWindow
 
@@ -39,6 +40,7 @@ class PokeDonsWindow(QMainWindow):
         self._pokemon_list_window: PokemonListWindow | None = None
         self._shop_window: ShopWindow | None = None
         self._bag_window: BagWindow | None = None
+        self._fight_window: FightWindow | None = None
         init_db()
         self._player = get_player()
 
@@ -137,9 +139,19 @@ class PokeDonsWindow(QMainWindow):
         self._update_active_pokemon_sprite()
         content_layout.addWidget(self._sprite_label)
 
-        subtitle = QLabel("Окно PokeDons запущено вместе с Anki", central)
-        subtitle.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        content_layout.addWidget(subtitle)
+        battles_row = QHBoxLayout()
+        battles_row.setContentsMargins(0, 0, 0, 0)
+        battles_row.addStretch(1)
+
+        self._battles_btn = QPushButton("Поединки", central)
+        self._battles_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._battles_btn.setMinimumHeight(40)
+        self._battles_btn.setStyleSheet("font-size: 15px; font-weight: bold;")
+        self._battles_btn.clicked.connect(self._on_battles_clicked)
+        battles_row.addWidget(self._battles_btn, stretch=3)
+
+        battles_row.addStretch(1)
+        content_layout.addLayout(battles_row)
 
         root_layout.addStretch()
         root_layout.addLayout(content_layout)
@@ -210,6 +222,13 @@ class PokeDonsWindow(QMainWindow):
     def _on_bag_item_used(self) -> None:
         if self._pokemon_list_window is not None:
             self._pokemon_list_window.refresh()
+
+    def _on_battles_clicked(self) -> None:
+        if self._fight_window is None:
+            self._fight_window = FightWindow(self)
+        self._fight_window.show()
+        self._fight_window.raise_()
+        self._fight_window.activateWindow()
 
     def open_bag(self) -> None:
         if self._bag_window is None:
