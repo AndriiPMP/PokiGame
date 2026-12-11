@@ -27,6 +27,7 @@ try:
         OwnedPokemonAbility,
         get_owned_pokemon_abilities,
         get_player,
+        get_pokemon_by_id,
         get_pokemon_by_name,
         set_active_pokemon,
     )
@@ -45,6 +46,7 @@ except ImportError:
         OwnedPokemonAbility,
         get_owned_pokemon_abilities,
         get_player,
+        get_pokemon_by_id,
         get_pokemon_by_name,
         set_active_pokemon,
     )
@@ -86,14 +88,12 @@ ELEMENT_COLORS: dict[str, tuple[str, str]] = {
 }
 
 
-MAX_EVOLUTION_STAGE = 3
-
-
-def _get_evolution_stage_bounds(pokemon_name: str) -> tuple[int, int]:
-    """Return `(current_stage, MAX_EVOLUTION_STAGE)` for `pokemon_name`."""
-    poke = get_pokemon_by_name(pokemon_name)
-    current_stage = poke.stage if poke is not None else 1
-    return current_stage, max(current_stage, MAX_EVOLUTION_STAGE)
+def _get_evolution_stage_bounds(pokemon_id: int) -> tuple[int, int]:
+    """Look up `(stage, max_stage)` in `pokemon` table by `owned_pokemon.pokemon_id`."""
+    poke = get_pokemon_by_id(pokemon_id)
+    if poke is None:
+        return 1, 1
+    return poke.stage, max(poke.stage, poke.max_stage)
 
 
 def _make_type_badge(element_name: str, parent: QWidget) -> QLabel:
@@ -231,7 +231,7 @@ class PokemonStatsWindow(QDialog):
             sprite_label.setPixmap(pixmap)
         sprite_layout.addWidget(sprite_label)
 
-        current_stage, max_stage = _get_evolution_stage_bounds(self._pokemon.name)
+        current_stage, max_stage = _get_evolution_stage_bounds(self._pokemon.pokemon_id)
         evl_label = QLabel(f"EVL. {current_stage}/{max_stage}", sprite_frame)
         evl_label.setStyleSheet(
             """

@@ -20,6 +20,7 @@ DB_PATH = USER_FILES_DIR / "pokedons.db"
 DATA_DIR = Path(__file__).resolve().parent / "data"
 ELEMENTS_FILE = DATA_DIR / "pokemon_elements.json"
 STAGES_FILE = DATA_DIR / "pokemon_stages.json"
+MAX_STAGES_FILE = DATA_DIR / "pokemon_max_stages.json"
 RARITIES_FILE = DATA_DIR / "pokemon_rarities.json"
 DESCRIPTIONS_FILE = DATA_DIR / "pokemon_descriptions.json"
 ABILITIES_FILE = DATA_DIR / "pokemon_abilities.json"
@@ -455,6 +456,12 @@ def _load_pokemon_stages() -> dict[str, int]:
     return json.loads(STAGES_FILE.read_text(encoding="utf-8"))
 
 
+def _load_pokemon_max_stages() -> dict[str, int]:
+    if not MAX_STAGES_FILE.exists():
+        return {}
+    return json.loads(MAX_STAGES_FILE.read_text(encoding="utf-8"))
+
+
 def _load_pokemon_rarities() -> dict[str, str]:
     if not RARITIES_FILE.exists():
         return {}
@@ -479,6 +486,7 @@ def _seed_pokemon_catalog(conn: sqlite3.Connection) -> None:
 
     elements = _load_pokemon_elements()
     stages = _load_pokemon_stages()
+    max_stages = _load_pokemon_max_stages()
     rarities = _load_pokemon_rarities()
     descriptions = _load_pokemon_descriptions()
     abilities = _load_pokemon_abilities()
@@ -498,6 +506,7 @@ def _seed_pokemon_catalog(conn: sqlite3.Connection) -> None:
             elements.get(path.stem, ""),
             f"{path.parent.name}/{path.name}",
             stages.get(path.stem, 1),
+            max_stages.get(path.stem, stages.get(path.stem, 1)),
             rarities.get(path.stem, "Common"),
             descriptions.get(path.stem, ""),
             f"hit, {abilities[path.stem]}" if abilities.get(path.stem) else "hit",
@@ -508,23 +517,35 @@ def _seed_pokemon_catalog(conn: sqlite3.Connection) -> None:
     conn.executemany(
         """
         INSERT OR IGNORE INTO pokemon (
-            name, generation, element, asset_path, stage, rarity, description, ability, power
+            name, generation, element, asset_path, stage, max_stage,
+            rarity, description, ability, power
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         rows,
     )
     conn.executemany(
         """
         UPDATE pokemon
-        SET element = ?, asset_path = ?, stage = ?, rarity = ?,
+        SET element = ?, asset_path = ?, stage = ?, max_stage = ?, rarity = ?,
             description = ?, ability = ?,
             power = CASE WHEN power <= 0 THEN ? ELSE power END
         WHERE name = ?
         """,
         [
-            (element, asset_path, stage, rarity, description, ability, power, name)
-            for name, _, element, asset_path, stage, rarity, description, ability, power in rows
+            (element, asset_path, stage, max_stage, rarity, description, ability, power, name)
+            for (
+                name,
+                _,
+                element,
+                asset_path,
+                stage,
+                max_stage,
+                rarity,
+                description,
+                ability,
+                power,
+            ) in rows
         ],
     )
 
@@ -599,6 +620,7 @@ def init_db() -> None:
                 element TEXT NOT NULL DEFAULT '',
                 asset_path TEXT NOT NULL,
                 stage INTEGER NOT NULL DEFAULT 1,
+                max_stage INTEGER NOT NULL DEFAULT 1,
                 rarity TEXT NOT NULL DEFAULT 'Common',
                 description TEXT NOT NULL DEFAULT '',
                 ability TEXT NOT NULL DEFAULT 'hit',
@@ -654,6 +676,8 @@ def init_db() -> None:
             conn.execute("ALTER TABLE pokemon ADD COLUMN element TEXT NOT NULL DEFAULT ''")
         if "stage" not in pokemon_cols:
             conn.execute("ALTER TABLE pokemon ADD COLUMN stage INTEGER NOT NULL DEFAULT 1")
+        if "max_stage" not in pokemon_cols:
+            conn.execute("ALTER TABLE pokemon ADD COLUMN max_stage INTEGER NOT NULL DEFAULT 1")
         if "rarity" not in pokemon_cols:
             conn.execute("ALTER TABLE pokemon ADD COLUMN rarity TEXT NOT NULL DEFAULT 'Common'")
         if "description" not in pokemon_cols:
@@ -766,7 +790,7 @@ def get_all_pokemon() -> list[Pokemon]:
             """
             SELECT
                 id, name, generation, element, asset_path,
-                stage, rarity, description, ability, power
+                stage, max_stage, rarity, description, ability, power
             FROM pokemon
             ORDER BY generation, name
             """
@@ -780,11 +804,26 @@ def get_pokemon_by_name(name: str) -> Pokemon | None:
             """
             SELECT
                 id, name, generation, element, asset_path,
-                stage, rarity, description, ability, power
+                stage, max_stage, rarity, description, ability, power
             FROM pokemon
             WHERE name = ?
             """,
             (name,),
+        ).fetchone()
+        return Pokemon.from_row(row) if row is not None else None
+
+
+def get_pokemon_by_id(pokemon_id: int) -> Pokemon | None:
+    with _connect() as conn:
+        row = conn.execute(
+            """
+            SELECT
+                id, name, generation, element, asset_path,
+                stage, max_stage, rarity, description, ability, power
+            FROM pokemon
+            WHERE id = ?
+            """,
+            (pokemon_id,),
         ).fetchone()
         return Pokemon.from_row(row) if row is not None else None
 
