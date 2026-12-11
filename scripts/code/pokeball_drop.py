@@ -5,8 +5,10 @@ from dataclasses import dataclass
 
 try:
     from ...database import Pokemon, get_all_pokemon, get_owned_pokemon
+    from .xp_progression import MAX_LEVEL
 except ImportError:
     from database import Pokemon, get_all_pokemon, get_owned_pokemon
+    from scripts.code.xp_progression import MAX_LEVEL
 
 
 # --- Базовые функции шансов и рандома ---
@@ -223,14 +225,18 @@ def roll_pokeball_drops(pokeball_name: str) -> list[PokemonDrop]:
     rule = get_pokeball_rule(pokeball_name)
     all_pokemon = get_all_pokemon()
 
+    owned_list = get_owned_pokemon()
+    maxed_ids = {op.pokemon_id for op in owned_list if op.level >= MAX_LEVEL}
+
     if rule.only_owned:
-        owned_ids = {op.pokemon_id for op in get_owned_pokemon()}
+        owned_ids = {op.pokemon_id for op in owned_list if op.pokemon_id not in maxed_ids}
         candidates = [p for p in all_pokemon if p.id in owned_ids]
     else:
         candidates = [
             p
             for p in all_pokemon
-            if (not rule.only_stage_one or p.stage == 1)
+            if p.id not in maxed_ids
+            and (not rule.only_stage_one or p.stage == 1)
             and _matches_elements(p, rule.allowed_elements)
         ]
 
