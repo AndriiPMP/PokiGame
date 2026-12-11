@@ -8,21 +8,32 @@ try:
         Pokemon,
         add_inventory_item,
         clear_owned_pokemon_buffs,
+        get_owned_pokemon_abilities,
         get_owned_pokemon_by_name,
         get_player,
+        get_pokemon_by_name,
+        update_owned_pokemon_hp,
         update_pokemon_power,
     )
+    from .power_calculation import MAX_ACTIVE_SKILLS, calculate_pokemon_power
+    from .skill_xp_progression import skill_total_xp
 except ImportError:
     from database import (
         Pokemon,
         add_inventory_item,
         clear_owned_pokemon_buffs,
+        get_owned_pokemon_abilities,
         get_owned_pokemon_by_name,
         get_player,
+        get_pokemon_by_name,
+        update_owned_pokemon_hp,
         update_pokemon_power,
     )
+    from scripts.code.power_calculation import MAX_ACTIVE_SKILLS, calculate_pokemon_power
+    from scripts.code.skill_xp_progression import skill_total_xp
 
 FIGHT_POWER_MULTIPLIER: float = 1.15
+ZERO_DAMAGE_POWER_RATIO: float = 0.25
 
 # (item_name, min_quantity, max_quantity) per defeated Pokémon rarity
 FIGHT_REWARD_TABLES: dict[str, tuple[tuple[str, int, int], ...]] = {
@@ -75,6 +86,31 @@ class FightResult:
     old_power: float
     new_power: float
     rewards: list[FightReward]
+    hp_lost: int = 0
+    remaining_hp: int = 0
+
+
+def calculate_fight_hp_loss(
+    max_hp: int,
+    player_attack: float,
+    enemy_power: float,
+) -> int:
+    """Calculate HP lost by the attacker based on enemy_power / player_attack ratio.
+
+    - Equal power (ratio >= 1.0): loses `max_hp - 1` (leaves 1 HP from full).
+    - Slightly stronger (e.g. 21 vs 20 at 20 max_hp): leaves 2 HP.
+    - Much stronger (ratio <= ZERO_DAMAGE_POWER_RATIO): loses 0 HP.
+    """
+    safe_max_hp = max(1, int(max_hp))
+    if player_attack <= 0 or enemy_power <= 0:
+        return 0
+    ratio = enemy_power / player_attack
+    if ratio >= 1.0:
+        return safe_max_hp - 1
+    if ratio <= ZERO_DAMAGE_POWER_RATIO:
+        return 0
+    scaled = (ratio - ZERO_DAMAGE_POWER_RATIO) / (1.0 - ZERO_DAMAGE_POWER_RATIO)
+    return max(0, min(safe_max_hp - 1, round((safe_max_hp - 1) * scaled)))
 
 
 def roll_fight_rewards(rarity: str) -> list[FightReward]:
@@ -95,15 +131,40 @@ def roll_fight_rewards(rarity: str) -> list[FightReward]:
 
 
 def attack_pokemon(pokemon: Pokemon) -> FightResult:
-    """Attack a Pokémon: multiply its power by 1.15, clear active Pokémon buffs, and grant drops."""
+    """Attack a Pokémon: deduct HP, scale enemy power by 1.15, clear buffs, and grant drops."""
     old_power = float(pokemon.power)
     new_power = round(old_power * FIGHT_POWER_MULTIPLIER, 4)
     update_pokemon_power(pokemon.id, new_power)
 
+    hp_lost = 0
+    remaining_hp = 0
     player = get_player()
     owned = get_owned_pokemon_by_name(player.active_pokemon)
-    if owned is not None and owned.buffs:
-        clear_owned_pokemon_buffs(owned.pokemon_id)
+    if owned is not None:
+        catalog_poke = get_pokemon_by_name(owned.name)
+        stage = catalog_poke.stage if catalog_poke is not None else 1
+        ability_stats = {ab.ability_name: ab for ab in get_owned_pokemon_abilities(owned.id)}
+        owned_abilities = [a.strip() for a in owned.ability.split(",") if a.strip()][
+            :MAX_ACTIVE_SKILLS
+        ]
+        skill_xps = [
+            skill_total_xp(ability_stats[ab].level, ability_stats[ab].xp)
+            if ab in ability_stats
+            else 0
+            for ab in owned_abilities
+        ]
+        player_attack = calculate_pokemon_power(
+            owned.max_hp,
+            skill_xps,
+            stage=stage,
+            buffs=owned.buffs,
+        )
+        hp_lost = calculate_fight_hp_loss(owned.max_hp, player_attack, old_power)
+        remaining_hp = max(0, owned.hp - hp_lost)
+        if hp_lost > 0:
+            update_owned_pokemon_hp(owned.pokemon_id, remaining_hp)
+        if owned.buffs:
+            clear_owned_pokemon_buffs(owned.pokemon_id)
 
     rewards = roll_fight_rewards(pokemon.rarity)
     for reward in rewards:
@@ -119,4 +180,6 @@ def attack_pokemon(pokemon: Pokemon) -> FightResult:
         old_power=old_power,
         new_power=new_power,
         rewards=rewards,
+        hp_lost=hp_lost,
+        remaining_hp=remaining_hp,
     )

@@ -10,9 +10,11 @@ from .evolution import (
 from .fight import (
     FIGHT_POWER_MULTIPLIER,
     FIGHT_REWARD_TABLES,
+    ZERO_DAMAGE_POWER_RATIO,
     FightResult,
     FightReward,
     attack_pokemon,
+    calculate_fight_hp_loss,
     roll_fight_rewards,
 )
 from .hp_progression import (
@@ -134,6 +136,7 @@ __all__ = [
     "STONE_ELEMENTS",
     "SUPPLEMENT_BUFFS",
     "SUPPLEMENT_FRIENDSHIP_XP",
+    "ZERO_DAMAGE_POWER_RATIO",
     "EvolutionCandidate",
     "EvolutionUseResult",
     "FightResult",
@@ -156,6 +159,7 @@ __all__ = [
     "apply_xp",
     "attack_pokemon",
     "buy_shop_item",
+    "calculate_fight_hp_loss",
     "calculate_max_hp",
     "calculate_max_pokemon_power",
     "calculate_pokemon_power",

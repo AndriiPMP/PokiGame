@@ -27,6 +27,7 @@ from .db import (
     update_owned_pokemon_ability_progress,
     update_owned_pokemon_buffs,
     update_owned_pokemon_friendship,
+    update_owned_pokemon_hp,
     update_owned_pokemon_progress,
     update_pokemon_power,
 )
@@ -74,6 +75,7 @@ __all__ = [
     "update_owned_pokemon_ability_progress",
     "update_owned_pokemon_buffs",
     "update_owned_pokemon_friendship",
+    "update_owned_pokemon_hp",
     "update_owned_pokemon_progress",
     "update_pokemon_power",
 ]

@@ -799,6 +799,16 @@ def clear_owned_pokemon_buffs(pokemon_id: int) -> None:
     update_owned_pokemon_buffs(pokemon_id, "")
 
 
+def update_owned_pokemon_hp(pokemon_id: int, hp: int) -> int:
+    new_hp = max(0, int(hp))
+    with _connect() as conn:
+        conn.execute(
+            "UPDATE owned_pokemon SET hp = MIN(max_hp, ?) WHERE pokemon_id = ?",
+            (new_hp, pokemon_id),
+        )
+    return new_hp
+
+
 def add_owned_pokemon(name: str) -> bool:
     with _connect() as conn:
         pokemon_row = conn.execute(
