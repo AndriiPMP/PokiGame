@@ -4,11 +4,17 @@ from collections.abc import Callable
 from pathlib import Path
 
 from aqt.qt import (
+    QColor,
+    QComboBox,
     QDialog,
     QFrame,
     QGridLayout,
+    QHBoxLayout,
+    QIcon,
     QLabel,
     QMouseEvent,
+    QPainter,
+    QPen,
     QPixmap,
     QProgressBar,
     QScrollArea,
@@ -22,21 +28,40 @@ try:
         OwnedPokemon,
         get_all_pokemon,
         get_owned_pokemon,
+        get_player,
         init_db,
     )
+    from ...code import POKEMON_SORT_OPTIONS, SORT_BY_ATTACK, sort_owned_pokemon
 except ImportError:
     from database import (
         OwnedPokemon,
         get_all_pokemon,
         get_owned_pokemon,
+        get_player,
         init_db,
     )
+    from scripts.code import POKEMON_SORT_OPTIONS, SORT_BY_ATTACK, sort_owned_pokemon
 from ..pokemon_stats import PokemonStatsWindow
 
 ADDON_ROOT = Path(__file__).resolve().parents[3]
 ASSETS_DIR = ADDON_ROOT / "assets"
 SPRITE_SIZE = 80
 GRID_COLUMNS = 4
+
+
+def _make_green_check_icon() -> QIcon:
+    pixmap = QPixmap(16, 16)
+    pixmap.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(pixmap)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    pen = QPen(QColor("#22c55e"), 2.4)
+    pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+    pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+    painter.setPen(pen)
+    painter.drawLine(3, 8, 6, 12)
+    painter.drawLine(6, 12, 13, 4)
+    painter.end()
+    return QIcon(pixmap)
 
 
 class OwnedPokemonCard(QFrame):
@@ -133,6 +158,8 @@ class PokemonListWindow(QDialog):
         self.resize(630, 620)
         self._on_active_pokemon_changed = on_active_pokemon_changed
         self._stats_window: PokemonStatsWindow | None = None
+        self._sort_mode: str = SORT_BY_ATTACK
+        self._check_icon = _make_green_check_icon()
 
         init_db()
         self._setup_ui()
@@ -142,6 +169,10 @@ class PokemonListWindow(QDialog):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(12, 12, 12, 12)
         layout.setSpacing(8)
+
+        top_row = QHBoxLayout()
+        top_row.setContentsMargins(0, 0, 0, 0)
+        top_row.setSpacing(8)
 
         self._counter_label = QLabel(self)
         self._counter_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -154,7 +185,20 @@ class PokemonListWindow(QDialog):
             border-radius: 6px;
             """
         )
-        layout.addWidget(self._counter_label)
+        top_row.addWidget(self._counter_label, stretch=1)
+
+        self._sort_combo = QComboBox(self)
+        self._sort_combo.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._sort_combo.setMinimumWidth(175)
+        self._sort_combo.setStyleSheet("font-size: 13px; padding: 5px 8px;")
+        for mode_key, label in POKEMON_SORT_OPTIONS:
+            self._sort_combo.addItem(label, mode_key)
+        self._sort_combo.setCurrentIndex(0)
+        self._update_sort_icons()
+        self._sort_combo.currentIndexChanged.connect(self._on_sort_changed)
+        top_row.addWidget(self._sort_combo)
+
+        layout.addLayout(top_row)
 
         self._empty_label = QLabel("У вас пока нет покемонов", self)
         self._empty_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -173,7 +217,23 @@ class PokemonListWindow(QDialog):
         self._scroll_area.setWidget(self._grid_container)
         layout.addWidget(self._scroll_area, stretch=1)
 
+    def _update_sort_icons(self) -> None:
+        current_idx = self._sort_combo.currentIndex()
+        for idx in range(self._sort_combo.count()):
+            self._sort_combo.setItemIcon(
+                idx,
+                self._check_icon if idx == current_idx else QIcon(),
+            )
+
+    def _on_sort_changed(self, index: int) -> None:
+        mode = self._sort_combo.itemData(index)
+        if isinstance(mode, str):
+            self._sort_mode = mode
+        self._update_sort_icons()
+        self.refresh()
+
     def _handle_active_selected(self, _pokemon: OwnedPokemon) -> None:
+        self.refresh()
         if self._on_active_pokemon_changed is not None:
             self._on_active_pokemon_changed()
 
@@ -194,7 +254,11 @@ class PokemonListWindow(QDialog):
             if widget is not None:
                 widget.deleteLater()
 
-        owned = get_owned_pokemon()
+        owned = sort_owned_pokemon(
+            get_owned_pokemon(),
+            sort_mode=self._sort_mode,
+            active_pokemon_name=get_player().active_pokemon,
+        )
         total = len(get_all_pokemon())
         self._counter_label.setText(f"В коллекции: {len(owned)} / {total}")
 
