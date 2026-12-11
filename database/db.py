@@ -725,6 +725,7 @@ def init_db() -> None:
 
         _seed_pokemon_catalog(conn)
         _seed_shop_items(conn)
+        _sync_owned_pokemon_hp(conn)
 
 
 def get_player() -> Player:
@@ -920,16 +921,81 @@ def update_owned_pokemon_ability_progress(
         )
 
 
-def update_owned_pokemon_progress(pokemon_id: int, level: int, xp: int) -> None:
-    with _connect() as conn:
-        conn.execute(
-            """
-            UPDATE owned_pokemon
-            SET level = ?, xp = ?
-            WHERE pokemon_id = ?
-            """,
-            (level, xp, pokemon_id),
+def _sync_owned_pokemon_hp(conn: sqlite3.Connection) -> None:
+    try:
+        from ..scripts.code.hp_progression import calculate_max_hp, scale_hp_on_level_up
+    except ImportError:
+        from scripts.code.hp_progression import calculate_max_hp, scale_hp_on_level_up
+
+    rows = conn.execute(
+        """
+        SELECT op.id, op.level, op.hp, op.max_hp, p.rarity, p.stage
+        FROM owned_pokemon op
+        JOIN pokemon p ON p.id = op.pokemon_id
+        """
+    ).fetchall()
+    for row in rows:
+        expected_max = calculate_max_hp(
+            int(row["level"]),
+            str(row["rarity"]),
+            stage=int(row["stage"]),
         )
+        current_max = int(row["max_hp"])
+        if current_max != expected_max:
+            new_hp, new_max_hp = scale_hp_on_level_up(
+                int(row["hp"]),
+                current_max,
+                int(row["level"]),
+                str(row["rarity"]),
+                stage=int(row["stage"]),
+            )
+            conn.execute(
+                "UPDATE owned_pokemon SET hp = ?, max_hp = ? WHERE id = ?",
+                (new_hp, new_max_hp, int(row["id"])),
+            )
+
+
+def update_owned_pokemon_progress(pokemon_id: int, level: int, xp: int) -> None:
+    try:
+        from ..scripts.code.hp_progression import scale_hp_on_level_up
+    except ImportError:
+        from scripts.code.hp_progression import scale_hp_on_level_up
+
+    with _connect() as conn:
+        row = conn.execute(
+            """
+            SELECT op.hp, op.max_hp, p.rarity, p.stage
+            FROM owned_pokemon op
+            JOIN pokemon p ON p.id = op.pokemon_id
+            WHERE op.pokemon_id = ?
+            """,
+            (pokemon_id,),
+        ).fetchone()
+        if row is not None:
+            new_hp, new_max_hp = scale_hp_on_level_up(
+                int(row["hp"]),
+                int(row["max_hp"]),
+                level,
+                str(row["rarity"]),
+                stage=int(row["stage"]),
+            )
+            conn.execute(
+                """
+                UPDATE owned_pokemon
+                SET level = ?, xp = ?, hp = ?, max_hp = ?
+                WHERE pokemon_id = ?
+                """,
+                (level, xp, new_hp, new_max_hp, pokemon_id),
+            )
+        else:
+            conn.execute(
+                """
+                UPDATE owned_pokemon
+                SET level = ?, xp = ?
+                WHERE pokemon_id = ?
+                """,
+                (level, xp, pokemon_id),
+            )
 
 
 def update_owned_pokemon_friendship(
@@ -971,19 +1037,29 @@ def update_owned_pokemon_hp(pokemon_id: int, hp: int) -> int:
 
 
 def add_owned_pokemon(name: str) -> bool:
+    try:
+        from ..scripts.code.hp_progression import calculate_max_hp
+    except ImportError:
+        from scripts.code.hp_progression import calculate_max_hp
+
     with _connect() as conn:
         pokemon_row = conn.execute(
-            "SELECT id FROM pokemon WHERE name = ?",
+            "SELECT id, rarity, stage FROM pokemon WHERE name = ?",
             (name,),
         ).fetchone()
         if pokemon_row is None:
             return False
+        initial_hp = calculate_max_hp(
+            1,
+            str(pokemon_row["rarity"]),
+            stage=int(pokemon_row["stage"]),
+        )
         cursor = conn.execute(
             """
-            INSERT OR IGNORE INTO owned_pokemon (pokemon_id)
-            VALUES (?)
+            INSERT OR IGNORE INTO owned_pokemon (pokemon_id, hp, max_hp)
+            VALUES (?, ?, ?)
             """,
-            (int(pokemon_row["id"]),),
+            (int(pokemon_row["id"]), initial_hp, initial_hp),
         )
         if cursor.rowcount > 0:
             conn.execute(
