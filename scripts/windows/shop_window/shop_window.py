@@ -24,10 +24,10 @@ from aqt.qt import (
 )
 
 try:
-    from ....database import ShopItem, get_shop_items, init_db
+    from ....database import ShopItem, get_coins, get_shop_items, init_db
     from ...code import buy_shop_item
 except ImportError:
-    from database import ShopItem, get_shop_items, init_db
+    from database import ShopItem, get_coins, get_shop_items, init_db
     from scripts.code import buy_shop_item
 
 ADDON_ROOT = Path(__file__).resolve().parents[3]
@@ -235,6 +235,42 @@ class ShopWindow(QDialog):
         layout.setContentsMargins(12, 12, 12, 12)
         layout.setSpacing(10)
 
+        top_bar = QHBoxLayout()
+        top_bar.setContentsMargins(0, 0, 0, 0)
+        top_bar.setSpacing(10)
+
+        coins_frame = QFrame(self)
+        coins_frame.setObjectName("shopCoinsBadge")
+        coins_frame.setFixedHeight(40)
+        coins_frame.setStyleSheet(
+            """
+            QFrame#shopCoinsBadge {
+                border: 2px solid rgba(128, 128, 128, 0.35);
+                border-radius: 6px;
+            }
+            """
+        )
+        coins_layout = QHBoxLayout(coins_frame)
+        coins_layout.setContentsMargins(10, 4, 10, 4)
+        coins_layout.setSpacing(6)
+
+        self._coins_label = QLabel(str(get_coins()), coins_frame)
+        self._coins_label.setStyleSheet("font-size: 14px; font-weight: bold;")
+        coins_layout.addWidget(self._coins_label)
+
+        if not self._coin_pixmap.isNull():
+            coins_icon = QLabel(coins_frame)
+            coins_icon.setPixmap(self._coin_pixmap)
+            coins_layout.addWidget(coins_icon)
+
+        top_bar.addWidget(coins_frame)
+
+        divider = QFrame(self)
+        divider.setFixedWidth(1)
+        divider.setFixedHeight(32)
+        divider.setStyleSheet("background-color: rgba(156, 163, 175, 0.5); border: none;")
+        top_bar.addWidget(divider)
+
         self._category_bar = DraggableCategoryBar(self)
         for category_key, label, icon_rel_path in SHOP_CATEGORIES:
             btn = QPushButton(label, self._category_bar)
@@ -272,7 +308,8 @@ class ShopWindow(QDialog):
             btn.clicked.connect(lambda _checked=False, key=category_key: self._select_category(key))
             self._category_buttons[category_key] = btn
             self._category_bar.add_button(btn)
-        layout.addWidget(self._category_bar)
+        top_bar.addWidget(self._category_bar, stretch=1)
+        layout.addLayout(top_bar)
 
         self._scroll_area = QScrollArea(self)
         self._scroll_area.setWidgetResizable(True)
@@ -344,12 +381,14 @@ class ShopWindow(QDialog):
 
     def _handle_buy(self, item: ShopItem) -> None:
         result = buy_shop_item(item)
+        self._coins_label.setText(str(result.remaining_coins))
         self._show_item_description(item)
         self._desc_text.setText(result.message)
         if result.success and self._on_purchase is not None:
             self._on_purchase()
 
     def refresh(self) -> None:
+        self._coins_label.setText(str(get_coins()))
         while self._grid_layout.count():
             child = self._grid_layout.takeAt(0)
             widget = child.widget()
