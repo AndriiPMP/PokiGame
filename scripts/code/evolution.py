@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
+from pathlib import Path
 
 try:
     from ...database import (
@@ -24,6 +26,10 @@ except ImportError:
         has_pokemon,
         remove_inventory_item,
     )
+
+EVOLUTIONS_FILE = (
+    Path(__file__).resolve().parents[2] / "database" / "data" / "pokemon_evolutions.json"
+)
 
 REQUIRED_FRIENDSHIP_BY_STAGE: dict[int, int] = {
     1: 10,
@@ -66,22 +72,21 @@ def _pokemon_elements(pokemon: Pokemon) -> set[str]:
     return {part.strip() for part in pokemon.element.split(",") if part.strip()}
 
 
+def _load_evolution_chains() -> dict[str, list[str]]:
+    if not EVOLUTIONS_FILE.exists():
+        return {}
+    return json.loads(EVOLUTIONS_FILE.read_text(encoding="utf-8"))
+
+
 def get_evolution_candidates(stone_name: str) -> list[EvolutionCandidate]:
-    """Return owned Pokémon that can evolve using `stone_name`."""
+    """Return owned Pokémon that can evolve using `stone_name` based on real evolution chains."""
     owned_list = get_owned_pokemon()
     if not owned_list:
         return []
 
     catalog = get_all_pokemon()
-    by_id_order = sorted(catalog, key=lambda p: p.id)
-    next_by_name: dict[str, Pokemon] = {}
-    for idx in range(len(by_id_order) - 1):
-        curr = by_id_order[idx]
-        nxt = by_id_order[idx + 1]
-        if nxt.stage == curr.stage + 1:
-            next_by_name[curr.name] = nxt
-
     catalog_by_name = {p.name: p for p in catalog}
+    evolution_chains = _load_evolution_chains()
     allowed_elements = STONE_ELEMENTS.get(stone_name)
 
     candidates: list[EvolutionCandidate] = []
@@ -89,20 +94,41 @@ def get_evolution_candidates(stone_name: str) -> list[EvolutionCandidate]:
         current_poke = catalog_by_name.get(owned.name)
         if current_poke is None:
             continue
-        target_poke = next_by_name.get(current_poke.name)
-        if target_poke is None:
-            continue
-        if allowed_elements is not None and not (
-            _pokemon_elements(current_poke) & allowed_elements
-        ):
-            continue
         if owned.friendship_level < required_friendship_for_evolution(current_poke.stage):
             continue
+
+        next_names = evolution_chains.get(current_poke.name, [])
+        if not next_names:
+            continue
+
+        target_pokes = [catalog_by_name[name] for name in next_names if name in catalog_by_name]
+        if not target_pokes:
+            continue
+
+        matched_target: Pokemon | None = None
+        if allowed_elements is None:
+            matched_target = target_pokes[0]
+        elif len(target_pokes) > 1:
+            # Branched evolution (e.g. Eevee): pick the target whose element matches the stone
+            for tp in target_pokes:
+                if _pokemon_elements(tp) & allowed_elements:
+                    matched_target = tp
+                    break
+        else:
+            tp = target_pokes[0]
+            if (_pokemon_elements(current_poke) & allowed_elements) or (
+                _pokemon_elements(tp) & allowed_elements
+            ):
+                matched_target = tp
+
+        if matched_target is None:
+            continue
+
         candidates.append(
             EvolutionCandidate(
                 owned_pokemon=owned,
                 current_pokemon=current_poke,
-                target_pokemon=target_poke,
+                target_pokemon=matched_target,
             )
         )
 
