@@ -173,12 +173,6 @@ class PokeDonsWindow(QMainWindow):
         middle_row.setContentsMargins(0, 0, 0, 0)
         middle_row.setSpacing(8)
 
-        left_spacer = QWidget(central)
-        left_spacer.setFixedWidth(BUFF_BADGE_SIZE)
-        middle_row.addWidget(left_spacer)
-
-        middle_row.addLayout(content_layout, stretch=1)
-
         self._buffs_container = QWidget(central)
         self._buffs_container.setFixedWidth(BUFF_BADGE_SIZE)
         self._buffs_layout = QVBoxLayout(self._buffs_container)
@@ -186,6 +180,12 @@ class PokeDonsWindow(QMainWindow):
         self._buffs_layout.setSpacing(8)
         self._buffs_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
         middle_row.addWidget(self._buffs_container)
+
+        middle_row.addLayout(content_layout, stretch=1)
+
+        right_spacer = QWidget(central)
+        right_spacer.setFixedWidth(BUFF_BADGE_SIZE)
+        middle_row.addWidget(right_spacer)
 
         battles_row = QHBoxLayout()
         battles_row.setContentsMargins(0, 0, 0, 0)
