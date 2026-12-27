@@ -18,10 +18,10 @@ from aqt.qt import (
 
 try:
     from ....database import InventoryItem, get_inventory, init_db
-    from ...code import route_item_use
+    from ...code import is_pokeball, route_item_use, use_all_pokeballs_item
 except ImportError:
     from database import InventoryItem, get_inventory, init_db
-    from scripts.code import route_item_use
+    from scripts.code import is_pokeball, route_item_use, use_all_pokeballs_item
 
 ADDON_ROOT = Path(__file__).resolve().parents[3]
 ASSETS_DIR = ADDON_ROOT / "assets"
@@ -34,11 +34,13 @@ class BagItemCard(QFrame):
         self,
         item: InventoryItem,
         on_use: Callable[[InventoryItem], None],
+        on_use_all: Callable[[InventoryItem], None] | None = None,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
         self._item = item
         self._on_use = on_use
+        self._on_use_all = on_use_all
         self.setObjectName("bagItemCard")
         self.setFrameShape(QFrame.Shape.StyledPanel)
         self.setFixedWidth(136)
@@ -85,8 +87,18 @@ class BagItemCard(QFrame):
         use_btn.clicked.connect(self._on_use_clicked)
         layout.addWidget(use_btn)
 
+        if self._on_use_all is not None and is_pokeball(item):
+            use_all_btn = QPushButton("Все", self)
+            use_all_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            use_all_btn.clicked.connect(self._on_use_all_clicked)
+            layout.addWidget(use_all_btn)
+
     def _on_use_clicked(self) -> None:
         self._on_use(self._item)
+
+    def _on_use_all_clicked(self) -> None:
+        if self._on_use_all is not None:
+            self._on_use_all(self._item)
 
 
 class BagWindow(QDialog):
@@ -135,6 +147,16 @@ class BagWindow(QDialog):
         if self._on_item_used is not None:
             self._on_item_used()
 
+    def _handle_use_all(self, item: InventoryItem) -> None:
+        if not is_pokeball(item):
+            return
+        window = use_all_pokeballs_item(item, parent=self)
+        self._active_child_window = window
+        window.accepted.connect(self._on_child_accepted)
+        self.refresh()
+        if self._on_item_used is not None:
+            self._on_item_used()
+
     def _on_child_accepted(self) -> None:
         self.refresh()
         if self._on_item_used is not None:
@@ -155,5 +177,10 @@ class BagWindow(QDialog):
         for index, item in enumerate(items):
             row = index // GRID_COLUMNS
             col = index % GRID_COLUMNS
-            card = BagItemCard(item, self._handle_use, self._grid_container)
+            card = BagItemCard(
+                item,
+                self._handle_use,
+                self._handle_use_all,
+                self._grid_container,
+            )
             self._grid_layout.addWidget(card, row, col)

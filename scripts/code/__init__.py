@@ -191,6 +191,7 @@ from .use_item import (
     is_pokeball,
     is_supplement,
     is_tm,
+    use_all_pokeballs_item,
     use_bag_item,
 )
 from .xp_progression import (
@@ -370,6 +371,7 @@ __all__ = [
     "sort_owned_by_level",
     "sort_owned_by_rarity",
     "sort_owned_pokemon",
+    "use_all_pokeballs_item",
     "use_amulet_coin",
     "use_bag_item",
     "use_battle_item",

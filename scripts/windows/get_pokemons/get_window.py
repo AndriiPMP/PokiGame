@@ -126,7 +126,7 @@ class GetWindow(QDialog):
     ) -> None:
         super().__init__(parent)
         self._pokeball_name = pokeball_name
-        self._entries = entries or []
+        self._entries = sorted(entries or [], key=lambda e: 0 if e.is_new else 1)
         self.setWindowTitle(
             f"PokeDons — {pokeball_name}" if pokeball_name else "PokeDons — Открытие покебола"
         )

@@ -7,6 +7,7 @@ try:
         InventoryItem,
         add_owned_pokemon,
         add_owned_pokemon_ability,
+        get_inventory_item,
         get_owned_pokemon_abilities,
         get_owned_pokemon_by_name,
         remove_inventory_item,
@@ -33,6 +34,7 @@ except ImportError:
         InventoryItem,
         add_owned_pokemon,
         add_owned_pokemon_ability,
+        get_inventory_item,
         get_owned_pokemon_abilities,
         get_owned_pokemon_by_name,
         remove_inventory_item,
@@ -76,57 +78,92 @@ def is_supplement(item: InventoryItem) -> bool:
     return item.category == "supplements"
 
 
-def _open_pokeball(item: InventoryItem) -> list[OpenedPokemonEntry]:
-    drops = roll_pokeball_drops(item.item_name)
-    if not drops:
-        return []
+def _open_pokeballs(
+    item: InventoryItem,
+    max_open_count: int = 1,
+) -> tuple[int, list[OpenedPokemonEntry]]:
+    """Open up to `max_open_count` pokeballs of `item`.
 
-    if not remove_inventory_item(item.item_name, 1):
-        return []
+    - New Pokémon are added once, marked `NEW` without stacking XP even if rolled again,
+      and placed first.
+    - Already-owned repeat Pokémon stack their gained XP into a single entry.
+    """
+    opened_count = 0
+    new_entries: dict[str, OpenedPokemonEntry] = {}
+    repeat_entries: dict[str, OpenedPokemonEntry] = {}
+    repeat_start_levels: dict[str, int] = {}
+    repeat_used_egg: dict[str, bool] = {}
 
-    entries: list[OpenedPokemonEntry] = []
-    for drop in drops:
-        existing = get_owned_pokemon_by_name(drop.pokemon.name)
-        if existing is None:
-            add_owned_pokemon(drop.pokemon.name)
-            entries.append(
-                OpenedPokemonEntry(
+    for _ in range(max(0, max_open_count)):
+        drops = roll_pokeball_drops(item.item_name)
+        if not drops:
+            break
+        if not remove_inventory_item(item.item_name, 1):
+            break
+        opened_count += 1
+
+        for drop in drops:
+            poke_name = drop.pokemon.name
+            # If this Pokémon was newly obtained during this opening, keep it just NEW (no XP).
+            if poke_name in new_entries:
+                continue
+
+            existing = get_owned_pokemon_by_name(poke_name)
+            if existing is None:
+                add_owned_pokemon(poke_name)
+                new_entries[poke_name] = OpenedPokemonEntry(
                     pokemon=drop.pokemon,
                     is_new=True,
                     gained_xp=0,
                     xp_percent=0,
                     new_level=1,
                 )
-            )
-        else:
-            needed = xp_required_for_next_level(existing.level)
-            xp_percent = max(1, round((drop.gained_xp / needed) * 100)) if needed > 0 else 0
-            has_egg = has_lucky_egg(existing.buffs)
-            result = apply_xp(
-                existing.level,
-                existing.xp,
-                drop.gained_xp,
-                buffs=existing.buffs,
-            )
-            update_owned_pokemon_progress(
-                existing.pokemon_id,
-                result.new_level,
-                result.xp,
-            )
-            if has_egg:
-                consume_lucky_egg_use(existing.pokemon_id, existing.buffs)
-            badge_text = f"+{xp_percent}% XP ×1.5" if xp_percent > 0 and has_egg else ""
-            entries.append(
-                OpenedPokemonEntry(
+            else:
+                has_egg = has_lucky_egg(existing.buffs)
+                result = apply_xp(
+                    existing.level,
+                    existing.xp,
+                    drop.gained_xp,
+                    buffs=existing.buffs,
+                )
+                update_owned_pokemon_progress(
+                    existing.pokemon_id,
+                    result.new_level,
+                    result.xp,
+                )
+                if has_egg:
+                    consume_lucky_egg_use(existing.pokemon_id, existing.buffs)
+
+                if poke_name not in repeat_entries:
+                    repeat_start_levels[poke_name] = existing.level
+                    repeat_used_egg[poke_name] = has_egg
+                    total_xp = drop.gained_xp
+                else:
+                    repeat_used_egg[poke_name] = repeat_used_egg[poke_name] or has_egg
+                    total_xp = repeat_entries[poke_name].gained_xp + drop.gained_xp
+
+                needed = xp_required_for_next_level(repeat_start_levels[poke_name])
+                xp_percent = max(1, round((total_xp / needed) * 100)) if needed > 0 else 0
+                badge_text = (
+                    f"+{xp_percent}% XP ×1.5"
+                    if xp_percent > 0 and repeat_used_egg[poke_name]
+                    else ""
+                )
+                repeat_entries[poke_name] = OpenedPokemonEntry(
                     pokemon=drop.pokemon,
                     is_new=False,
-                    gained_xp=drop.gained_xp,
+                    gained_xp=total_xp,
                     xp_percent=xp_percent,
                     new_level=result.new_level,
                     badge_text=badge_text,
                 )
-            )
 
+    entries = [*new_entries.values(), *repeat_entries.values()]
+    return opened_count, entries
+
+
+def _open_pokeball(item: InventoryItem) -> list[OpenedPokemonEntry]:
+    _opened_count, entries = _open_pokeballs(item, max_open_count=1)
     return entries
 
 
@@ -213,6 +250,25 @@ def use_pokeball_item(
     entries = _open_pokeball(item)
     window = GetWindow(
         pokeball_name=item.item_name,
+        entries=entries,
+        parent=parent,
+    )
+    window.show()
+    window.raise_()
+    window.activateWindow()
+    return window
+
+
+def use_all_pokeballs_item(
+    item: InventoryItem,
+    parent: QWidget | None = None,
+) -> QDialog:
+    inv_item = get_inventory_item(item.item_name)
+    count = inv_item.quantity if inv_item is not None else item.quantity
+    opened_count, entries = _open_pokeballs(item, max_open_count=count)
+    label = f"{item.item_name} (×{opened_count})" if opened_count > 1 else item.item_name
+    window = GetWindow(
+        pokeball_name=label,
         entries=entries,
         parent=parent,
     )
